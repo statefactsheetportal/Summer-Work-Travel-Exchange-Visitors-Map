@@ -1,0 +1,4226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Summer Work Travel Exchange Visitors Map</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+    <style>
+        :root {
+            /* Default Light Mode - Vibrant, Clean, Professional */
+            --bg-base: #f8fafc;
+            --panel-bg: rgba(255, 255, 255, 0.95);
+            --panel-border: rgba(15, 23, 42, 0.1);
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --accent-primary: #0284c7;
+            --accent-glow: 0 4px 20px rgba(2, 132, 199, 0.2);
+            --header-bg: #ffffff;
+            --card-bg: #f1f5f9;
+            --input-bg: #ffffff;
+            --shadow-sm: 0 2px 8px rgba(0,0,0,0.05);
+            --shadow-md: 0 8px 25px rgba(0,0,0,0.08);
+            --shadow-lg: 0 15px 35px rgba(0,0,0,0.12);
+            --scrollbar-bg: #f8fafc;
+            --scrollbar-thumb: #cbd5e1;
+
+            /* Standardized Data Colors (Matching Legend & Heatmap) */
+            --color-low: #38bdf8;    /* Light Blue */
+            --color-med: #f59e0b;    /* Bright Yellow/Orange */
+            --color-high: #ef4444;   /* Strong Red */
+            --color-extreme: #9333ea;/* Purple for extreme values */
+        }
+
+        body.dark-mode {
+            /* High-Tech Dark Mode */
+            --bg-base: #0b0f19;
+            --panel-bg: rgba(15, 23, 42, 0.92);
+            --panel-border: rgba(56, 189, 248, 0.2);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-primary: #38bdf8;
+            --accent-glow: 0 0 20px rgba(56, 189, 248, 0.4);
+            --header-bg: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --input-bg: #1e293b;
+            --shadow-sm: 0 2px 8px rgba(0,0,0,0.4);
+            --shadow-md: 0 8px 25px rgba(0,0,0,0.5);
+            --shadow-lg: 0 15px 35px rgba(0,0,0,0.7);
+            --scrollbar-bg: #0f172a;
+            --scrollbar-thumb: #334155;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        
+        body { height: 100vh; width: 100vw; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-base); color: var(--text-main); transition: background 0.3s ease, color 0.3s ease; }
+
+        h1, h2, h3, .stat-val, .tech-tooltip .val, #ip-val { font-family: 'Outfit', sans-serif; }
+
+        /* Loading Screen */
+        #loading-screen {
+            position: fixed; inset: 0; background: var(--bg-base); z-index: 99999;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.5s ease, visibility 0.5s;
+        }
+        .loader-ring {
+            width: 70px; height: 70px; border: 4px solid transparent; border-top-color: var(--accent-primary);
+            border-radius: 50%; animation: spin 1s linear infinite; position: relative;
+        }
+        .loader-ring::before {
+            content: ''; position: absolute; inset: 5px; border: 4px solid transparent;
+            border-top-color: var(--color-med); border-radius: 50%; animation: spin 2s linear infinite reverse;
+        }
+        .loading-text { margin-top: 20px; font-size: 1.1rem; font-weight: 700; letter-spacing: 2px; color: var(--accent-primary); text-transform: uppercase; font-family: 'Outfit'; animation: pulse 1.5s infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* Header */
+        header {
+            background: var(--header-bg); border-bottom: 1px solid var(--panel-border);
+            padding: 12px 25px; display: flex; justify-content: space-between; align-items: center;
+            z-index: 1000; box-shadow: var(--shadow-sm); backdrop-filter: blur(12px);
+            transition: all 0.3s ease;
+        }
+        .agency-info { display: flex; align-items: center; gap: 20px; }
+        
+        /* Logo Placeholder */
+        .logo-placeholder {
+            width: 65px; height: 65px; border-radius: 50%; background: var(--card-bg);
+            border: 2px dashed var(--accent-primary); display: flex; align-items: center; justify-content: center;
+            text-align: center; font-size: 0.6rem; font-weight: 800; color: var(--accent-primary);
+            box-shadow: var(--shadow-sm); flex-shrink: 0; line-height: 1.2; text-transform: uppercase;
+            transition: all 0.3s ease; cursor: default;
+            background-size: cover; background-position: center; overflow: hidden;
+        }
+        .logo-placeholder:hover { transform: scale(1.05); box-shadow: var(--accent-glow); }
+
+        .titles h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.5px; text-transform: uppercase; margin-bottom: 2px; color: var(--text-main); }
+        .titles h2 { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
+        .titles h3 { font-size: 0.75rem; color: var(--accent-primary); font-weight: 700; margin-top: 2px; }
+
+        .header-controls { display: flex; gap: 12px; }
+        .ctrl-btn {
+            background: var(--card-bg); border: 1px solid var(--panel-border); color: var(--text-main);
+            width: 42px; height: 42px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); font-size: 1.15rem; box-shadow: var(--shadow-sm);
+        }
+        .ctrl-btn:hover { background: var(--accent-primary); color: #fff; box-shadow: var(--accent-glow); transform: translateY(-2px); border-color: var(--accent-primary); }
+
+        /* Main Layout */
+        #app-core { display: flex; flex-grow: 1; height: calc(100vh - 90px); position: relative; }
+
+        /* Sidebar */
+        #sidebar {
+            width: 380px; background: var(--panel-bg); border-right: 1px solid var(--panel-border);
+            backdrop-filter: blur(15px); display: flex; flex-direction: column; z-index: 500;
+            overflow-y: auto; overflow-x: hidden; box-shadow: 4px 0 20px rgba(0,0,0,0.05);
+            transition: all 0.3s ease;
+        }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--scrollbar-bg); }
+        ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 3px; }
+
+        .sb-section { padding: 20px; border-bottom: 1px solid var(--panel-border); }
+        .sb-title { font-size: 0.85rem; text-transform: uppercase; font-weight: 800; color: var(--accent-primary); margin-bottom: 15px; letter-spacing: 1px; display: flex; align-items: center; gap: 8px; }
+
+        /* Stats Cards */
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .stat-card { background: var(--card-bg); border: 1px solid var(--panel-border); padding: 15px; border-radius: 10px; transition: all 0.2s ease; box-shadow: var(--shadow-sm); position: relative; overflow: hidden; }
+        .stat-card::before { content:''; position:absolute; top:0; left:0; width:4px; height:100%; background: var(--accent-primary); opacity: 0; transition: opacity 0.3s; }
+        .stat-card:hover { transform: translateY(-2px); border-color: var(--accent-primary); box-shadow: var(--shadow-md); }
+        .stat-card:hover::before { opacity: 1; }
+        .stat-card.full { grid-column: 1 / -1; background: linear-gradient(135deg, var(--card-bg), rgba(2, 132, 199, 0.05)); }
+        .stat-card.full::before { background: linear-gradient(to bottom, var(--accent-primary), var(--color-high)); opacity: 1; }
+        
+        .stat-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; }
+        .stat-val { font-size: 1.8rem; font-weight: 800; color: var(--text-main); }
+        .stat-card.full .stat-val { color: var(--accent-primary); font-size: 2.2rem; }
+
+        /* Search Autocomplete */
+        .search-box { position: relative; }
+        .search-box input {
+            width: 100%; padding: 12px 15px 12px 42px; background: var(--input-bg); border: 1px solid var(--panel-border);
+            color: var(--text-main); border-radius: 8px; font-size: 0.95rem; outline: none; transition: all 0.3s; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+        }
+        .search-box input:focus { border-color: var(--accent-primary); box-shadow: var(--accent-glow); }
+        .search-box i { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--text-muted); transition: color 0.3s; }
+        .search-box input:focus + i { color: var(--accent-primary); }
+        .suggestions {
+            position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: var(--panel-bg); backdrop-filter: blur(10px);
+            border: 1px solid var(--panel-border); border-radius: 8px; max-height: 250px; overflow-y: auto; z-index: 100; display: none;
+            box-shadow: var(--shadow-lg); padding: 5px;
+        }
+        .sugg-item { padding: 10px 12px; cursor: pointer; transition: all 0.2s; border-radius: 6px; font-size: 0.9rem; margin-bottom: 2px; display: flex; align-items: center; gap: 10px; color: var(--text-main); font-weight: 500; }
+        .sugg-item:hover { background: var(--card-bg); color: var(--accent-primary); transform: translateX(4px); }
+
+        /* Checklist */
+        .chk-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .chk-btn { background: var(--card-bg); border: 1px solid var(--panel-border); color: var(--text-main); font-size: 0.75rem; font-weight: 700; cursor: pointer; padding: 6px 10px; border-radius: 6px; transition: all 0.2s; text-transform: uppercase; box-shadow: var(--shadow-sm); }
+        .chk-btn:hover { background: var(--accent-primary); color: #fff; border-color: var(--accent-primary); }
+        .checklist { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 25vh; overflow-y: auto; padding-right: 5px; margin-top: 10px; }
+        .chk-row { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; padding: 4px 6px; border-radius: 6px; transition: background 0.2s; }
+        .chk-row:hover { background: var(--card-bg); }
+        .chk-row input[type="checkbox"] { 
+            appearance: none; width: 16px; height: 16px; border: 2px solid var(--text-muted); border-radius: 4px; 
+            background: var(--input-bg); cursor: pointer; position: relative; transition: all 0.2s; flex-shrink: 0;
+        }
+        .chk-row input[type="checkbox"]:checked { background: var(--accent-primary); border-color: var(--accent-primary); }
+        .chk-row input[type="checkbox"]:checked::after { content: '✔'; position: absolute; color: white; font-size: 10px; left: 2px; top: 0px; font-weight: 800; }
+        .chk-row label { cursor: pointer; flex-grow: 1; user-select: none; font-weight: 500; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chk-row input[type="checkbox"]:checked + label { color: var(--accent-primary); font-weight: 700; }
+
+        /* Map Area */
+        #map-wrapper { flex-grow: 1; position: relative; }
+        #map { width: 100%; height: 100%; background: var(--bg-base); z-index: 1; }
+
+        /* Floating Overlays */
+        .map-overlay {
+            position: absolute; background: var(--panel-bg); border: 1px solid var(--panel-border);
+            backdrop-filter: blur(15px); border-radius: 12px; z-index: 1000; box-shadow: var(--shadow-lg);
+        }
+        
+        /* Legend */
+        .legend-panel { bottom: 25px; right: 25px; padding: 20px; width: 320px; }
+        .legend-panel h4 { font-size: 0.85rem; text-transform: uppercase; color: var(--text-main); margin-bottom: 12px; font-weight: 800; letter-spacing: 0.5px; display: flex; align-items: center; }
+        
+        .heat-scale { display: flex; width: 100%; height: 10px; border-radius: 5px; margin-bottom: 8px; background: linear-gradient(to right, var(--color-low), var(--color-med), var(--color-high)); box-shadow: inset 0 1px 3px rgba(0,0,0,0.2); }
+        .scale-labels { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 20px; font-weight: 700; }
+
+        .marker-legend { display: flex; flex-direction: column; gap: 10px; }
+        .ml-row { display: flex; align-items: center; gap: 12px; font-size: 0.85rem; font-weight: 600; color: var(--text-main); }
+        .ml-icon { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; box-shadow: var(--shadow-sm); border: 2px solid #fff; }
+        .ml-icon.high { background: linear-gradient(135deg, var(--color-high), var(--color-extreme)); }
+        .ml-icon.med { background: var(--color-med); }
+        .ml-icon.low { background: var(--color-low); }
+        .ml-desc { display: flex; flex-direction: column; }
+        .ml-desc span { font-size: 0.7rem; color: var(--text-muted); font-weight: 500; }
+
+        /* Responsive Info Card (Popup) */
+        #info-panel {
+            top: 25px; left: 25px; width: 340px; 
+            max-height: calc(100vh - 100px); overflow-y: auto; 
+            opacity: 0; pointer-events: none; transform: translateY(-10px); 
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            padding: 20px; display: flex; flex-direction: column; gap: 15px;
+        }
+        #info-panel.active { opacity: 1; pointer-events: auto; transform: translateY(0); }
+        .info-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--panel-border); padding-bottom: 12px; }
+        .info-header h3 { color: var(--text-main); font-size: 1.3rem; font-weight: 800; line-height: 1.2; }
+        .info-header h3 span { display: block; font-size: 0.85rem; font-weight: 600; color: var(--accent-primary); margin-top: 4px; font-family: 'Inter'; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        .close-info { background: var(--card-bg); border: 1px solid var(--panel-border); border-radius: 8px; width: 32px; height: 32px; color: var(--text-muted); cursor: pointer; font-size: 1.1rem; transition: all 0.2s; flex-shrink: 0; display: flex; align-items: center; justify-content: center; z-index: 10; }
+        .close-info:hover { color: #fff; background: var(--color-high); border-color: var(--color-high); }
+
+        .ip-data-group { background: var(--card-bg); padding: 15px; border-radius: 8px; border: 1px solid var(--panel-border); position: relative; overflow: hidden; }
+        .ip-data-group::before { content:''; position:absolute; top:0; left:0; width:4px; height:100%; background: linear-gradient(to bottom, var(--accent-primary), var(--color-high)); }
+        
+        /* Leaflet Customizations for Smoothness */
+        .leaflet-control-zoom { border: 1px solid var(--panel-border) !important; box-shadow: var(--shadow-md) !important; border-radius: 8px !important; overflow: hidden; margin-top: 25px !important; margin-right: 25px !important; }
+        .leaflet-control-zoom a { background: var(--panel-bg) !important; color: var(--text-main) !important; border-color: var(--panel-border) !important; backdrop-filter: blur(10px); transition: all 0.2s; width: 36px !important; height: 36px !important; line-height: 36px !important; font-size: 1.1rem !important; font-weight: 700 !important; }
+        .leaflet-control-zoom a:hover { background: var(--accent-primary) !important; color: #fff !important; }
+
+        /* Marker Clusters */
+        .marker-cluster { background-clip: padding-box; border-radius: 50%; transition: transform 0.2s; }
+        .marker-cluster:hover { transform: scale(1.1); z-index: 1000 !important; }
+        .marker-cluster div { width: 36px; height: 36px; margin-left: 2px; margin-top: 2px; text-align: center; border-radius: 50%; font-family: 'Outfit'; font-weight: 800; font-size: 13px; color: white; display: flex; align-items: center; justify-content: center; border: 2px solid rgba(255,255,255,0.8); box-shadow: var(--shadow-md); }
+        .cluster-high { background-color: rgba(239, 68, 68, 0.3); } .cluster-high div { background: linear-gradient(135deg, var(--color-high), var(--color-extreme)); }
+        .cluster-med { background-color: rgba(245, 158, 11, 0.3); } .cluster-med div { background: var(--color-med); }
+        .cluster-low { background-color: rgba(56, 189, 248, 0.3); } .cluster-low div { background: var(--color-low); }
+
+        /* City Markers */
+        .city-dot { border-radius: 50%; border: 2px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,0.4); transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .city-dot:hover { transform: scale(1.4); z-index: 1000 !important; cursor: pointer; box-shadow: 0 6px 15px rgba(0,0,0,0.5); }
+
+        /* Tooltips */
+        .tech-tooltip {
+            background: var(--card-bg) !important; border: 1px solid var(--panel-border) !important;
+            border-radius: 8px !important; color: var(--text-main) !important; padding: 12px 15px !important;
+            box-shadow: var(--shadow-lg) !important; backdrop-filter: blur(12px); font-family: 'Inter' !important;
+            min-width: 140px; text-align: center;
+        }
+        .tech-tooltip h3 { margin: 0 0 6px 0; font-size: 1.05rem; color: var(--text-main); font-weight: 800; font-family: 'Outfit'; border-bottom: 1px solid var(--panel-border); padding-bottom: 6px; }
+        .tech-tooltip p { margin: 0; font-size: 0.7rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+        .tech-tooltip .val { font-size: 1.5rem; font-weight: 800; color: var(--accent-primary); display: block; margin-top: 2px; }
+        .leaflet-tooltip-top:before, .leaflet-tooltip-bottom:before, .leaflet-tooltip-left:before, .leaflet-tooltip-right:before { border: none !important; }
+
+    </style>
+</head>
+<body>
+
+    <div id="loading-screen">
+        <div class="loader-ring"></div>
+        <div class="loading-text">Loading Dashboard</div>
+    </div>
+
+    <header>
+        <div class="agency-info">
+            <div class="logo-placeholder" id="dashboard-logo">
+                <span>Insert<br>Image<br>Here</span>
+            </div>
+            <div class="titles">
+                <h1>Summer Work Travel Exchange Visitors Map</h1>
+                <h2>Department of State | Bureau of Educational and Cultural Affairs</h2>
+                <h3>Office of Private Sector Exchange Administration (ECA/EC/OPA)</h3>
+            </div>
+        </div>
+        <div class="header-controls">
+            <button class="ctrl-btn" id="btn-theme" title="Toggle Light/Dark Mode"><i class="fa-solid fa-moon"></i></button>
+            <button class="ctrl-btn" id="btn-fullscreen" title="Toggle Fullscreen"><i class="fa-solid fa-expand"></i></button>
+        </div>
+    </header>
+
+    <div id="app-core">
+        
+        <aside id="sidebar">
+            
+            <div class="sb-section" style="padding-bottom: 15px;">
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="global-search" placeholder="Search State or City (e.g., Vir...)" autocomplete="off">
+                    <div class="suggestions" id="search-suggestions"></div>
+                </div>
+            </div>
+
+            <div class="sb-section">
+                <h3 class="sb-title"><i class="fa-solid fa-chart-pie"></i> Program Overview</h3>
+                <div class="stats-grid">
+                    <div class="stat-card full">
+                        <div class="stat-label">Total Participants <i class="fa-solid fa-users" style="color:var(--accent-primary)"></i></div>
+                        <div class="stat-val" id="val-total">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Active States</div>
+                        <div class="stat-val" id="val-states">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Host Cities</div>
+                        <div class="stat-val" id="val-cities">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sb-section" style="flex-grow: 1; display: flex; flex-direction: column; border-bottom: none;">
+                <div class="chk-controls">
+                    <h3 class="sb-title" style="margin: 0;"><i class="fa-solid fa-filter"></i> State Filters</h3>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="chk-btn" id="btn-select-all">Select All</button>
+                        <button class="chk-btn" id="btn-clear-all">Clear All</button>
+                    </div>
+                </div>
+                <div class="checklist" id="state-checklist">
+                    </div>
+            </div>
+        </aside>
+
+        <main id="map-wrapper">
+            <div id="map"></div>
+            
+            <div class="map-overlay" id="info-panel">
+                <div class="info-header">
+                    <h3 id="ip-title">City Name<span id="ip-state">State</span></h3>
+                    <button class="close-info" id="btn-close-info"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                
+                <div class="ip-data-group">
+                    <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Total Participants</span>
+                    <div id="ip-val" style="font-size: 2.5rem; font-weight: 800; color: var(--text-main); line-height: 1.1; margin-top: 5px;">0</div>
+                </div>
+                
+                <div style="background: var(--bg-base); padding: 15px; border-radius: 8px; border: 1px solid var(--panel-border); margin-top: 15px;">
+                    <div style="display: flex; gap: 10px; margin-bottom: 8px; align-items: center;">
+                        <i class="fa-solid fa-circle-info" style="color: var(--accent-primary); font-size: 1.1rem;"></i>
+                        <span style="font-size: 0.85rem; color: var(--text-main); font-weight: 700;">Location Details</span>
+                    </div>
+                    <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; margin: 0; font-weight: 500;">
+                        This location actively hosts Summer Work Travel Exchange Visitors. 
+                        Data is verified and aggregated from ECA database records.
+                    </p>
+                </div>
+            </div>
+
+            <div class="map-overlay legend-panel">
+                <h4><i class="fa-solid fa-fire" style="color: var(--color-med); margin-right: 8px;"></i> Heat Intensity</h4>
+                <div class="heat-scale"></div>
+                <div class="scale-labels">
+                    <span>Low</span>
+                    <span>Medium</span>
+                    <span>High</span>
+                </div>
+                
+                <hr style="border:0; border-top: 1px solid var(--panel-border); margin: 15px 0;">
+                
+                <h4><i class="fa-solid fa-map-pin" style="color: var(--accent-primary); margin-right: 8px;"></i> Location Markers</h4>
+                <div class="marker-legend">
+                    <div class="ml-row">
+                        <div class="ml-icon high"><i class="fa-solid fa-star"></i></div> 
+                        <div class="ml-desc"><strong>High Volume</strong> <span>1,000+ Participants</span></div>
+                    </div>
+                    <div class="ml-row">
+                        <div class="ml-icon med"><i class="fa-solid fa-city"></i></div> 
+                        <div class="ml-desc"><strong>Medium Volume</strong> <span>100 - 999 Participants</span></div>
+                    </div>
+                    <div class="ml-row">
+                        <div class="ml-icon low"><i class="fa-solid fa-building"></i></div> 
+                        <div class="ml-desc"><strong>Standard Volume</strong> <span>&lt; 100 Participants</span></div>
+                    </div>
+                </div>
+                
+                <button class="ctrl-btn" id="btn-reset-map" style="width: 100%; border-radius: 8px; font-weight: 700; font-size: 0.85rem; text-transform: uppercase; gap: 8px; background: var(--card-bg); color: var(--text-main); margin-top: 15px; height: 38px;">
+                    <i class="fa-solid fa-expand"></i> Reset View
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+
+    <script>
+        /**
+         * PROFESSIONAL GIS ENGINE & DASHBOARD
+         * Fully integrates comprehensive Excel data extraction
+         */
+
+        // ==========================================
+        // ADD YOUR LOGO IMAGE URL HERE
+        // ==========================================
+        const LOGO_IMAGE_URL = "https://i.postimg.cc/QtnnC3M1/Flag-of-the-United-States-Department-of-State.jpg"; 
+
+        // 1. DATASET PROCESSING
+        // Comprehensive Dataset injected from provided CSV source
+        const rawCSV = `State,City,# of Participants
+,,27782
+AK,ANCHORAGE,1538
+AK,CANTWELL,1
+AK,Cooper Landing,27
+AK,Copper Center,52
+AK,CORDOVA,6
+AK,DENALI,3
+AK,Denali National Park,202
+AK,Denali Park,40
+AK,EAGLE RIVER,6
+AK,FAIRBANKS,899
+AK,Girdwood,171
+AK,GLENNALLEN,13
+AK,Gustavus,28
+AK,Haines,16
+AK,HEALY,1499
+AK,HOMER,180
+AK,Hoonah,53
+AK,INDIAN,3
+AK,JUNEAU,240
+AK,Ketchikan,291
+AK,MOOSE PASS,31
+AK,NORTH POLE,1
+AK,PALMER,5
+AK,Seldovia,9
+AK,SEWARD,629
+AK,SITKA,33
+AK,Skagway,129
+AK,Soldotna,50
+AK,Sutton,3
+AK,Talkeetna,279
+AK,TAPPER CREEK,1
+AK,Trapper Creek,208
+AK,Valdez,48
+AK,WASILLA,14
+AK,Whittier,25
+AK,Willow,1
+AK,WINSCONSIN DELLS,1
+AL,ALABASTER,1
+AL,ANNISTON,3
+AL,BIRMINGHAM,1
+AL,CALERA,1
+AL,CULLMAN,61
+AL,DAPHNE,7
+AL,Decatur,1
+AL,DOTHAN,2
+AL,FLORENCE,1
+AL,Foley,1009
+AL,GULF SHORES,296
+AL,HUNTSVILLE,2
+AL,JASPER,2
+AL,LEESBURG,6
+AL,MADISON,2
+AL,MENTONE,6
+AL,MOBILE,26
+AL,OPELIKA,3
+AL,ORANGE BEACH,224
+AL,OXFORD,8
+AL,RAINSVILLE,2
+AL,SEMMES,5
+AL,VESTAVIA HILLS,3
+AR,BENTONVILLE,2
+AR,Conway,1
+AR,FORT SMITH,3
+AR,Harrisburg,2
+AR,Harrison,2
+AR,HEALY,2
+AR,JONESBORO,3
+AR,JUDSONIA,4
+AR,LITTLE ROCK,3
+AR,MOUNT IDA,179
+AR,MOUNTAIN HOME,5
+AR,PIGGOTT,1
+AR,POCAHONTAS,1
+AR,ROGERS,134
+AR,SEARCY,2
+AR,SPRINGDALE,6
+AR,STAR CITY,1
+AR,WALDRON,2
+AZ,BULLHEAD CITY,1
+AZ,CLARKDALE,60
+AZ,COTTONWOOD,15
+AZ,FLAGSTAFF,1
+AZ,GILBERT,2
+AZ,GLENDALE,1
+AZ,Grand Canyon,424
+AZ,GRAND CANYON VILLAGE,3
+AZ,KINGMAN,1
+AZ,LAKESIDE,4
+AZ,MESA,7
+AZ,MORMON LAKE,3
+AZ,NORTH RIM,4
+AZ,ORACLE,2
+AZ,PAGE,269
+AZ,PAYSON,15
+AZ,PHOENIX,2
+AZ,PRESCOTT,30
+AZ,SAFFORD,4
+AZ,SCOTTSDALE,7
+AZ,SEDONA,38
+AZ,SHOW LOW,1
+AZ,TEMPE,1
+AZ,Tusayan,14
+AZ,WILLIAMS,83
+CA,Albion,2
+CA,ALPINE MDWS,2
+CA,ANAHEIM,30
+CA,Angelus Oaks,27
+CA,ARNOLD,20
+CA,ASHLAND,1
+CA,AVALON,23
+CA,AZUSA,1
+CA,BASS LAKE,3
+CA,Bear Valley,21
+CA,BELLFLOWER,1
+CA,BERKELEY,91
+CA,BEVERLY HILLS,3
+CA,BIG BEAR,1
+CA,BIG BEAR CITY,8
+CA,Big Bear Lake,108
+CA,BIG SUR,24
+CA,BISHOP,3
+CA,Blairsden Graeagle,10
+CA,Blairsden-Graeagle,3
+CA,BLUE JAY,7
+CA,BRIDGEPORT,3
+CA,CALABASAS,1
+CA,CALPINE,1
+CA,CARLSBAD,27
+CA,Carmel-by-the-Sea,4
+CA,CARNELIAN BAY,121
+CA,CASTRO VALLEY,2
+CA,Cathedral City,12
+CA,CAZADERO,13
+CA,CHESTER,40
+CA,CHICO,3
+CA,Chula Vista,10
+CA,CLAREMONT,1
+CA,Crestline,2
+CA,CROMBERG,9
+CA,Cupertino,12
+CA,DALY CITY,4
+CA,Death Valley,122
+CA,El Cajon,12
+CA,El Cerrito,1
+CA,Escondido,1
+CA,EUREKA,7
+CA,Fairfax,8
+CA,FAWNSKIN,28
+CA,FISH CAMP,86
+CA,Fort Bragg,16
+CA,FOSTER CITY,3
+CA,FOUNTAIN VALLEY,1
+CA,FRAZIER PARK,6
+CA,GARDEN GROVE,2
+CA,GLENDALE,8
+CA,Glennville,1
+CA,GROVELAND,84
+CA,HAYFORK,8
+CA,HAYWARD,2
+CA,HEALDSBURG,32
+CA,HOMEWOOD,1
+CA,Hopland,3
+CA,HUNTINGTON BEACH,6
+CA,Inglewood,2
+CA,IRVINE,2
+CA,Julian,4
+CA,June Lake,9
+CA,KERNVILLE,6
+CA,KINGS BEACH,307
+CA,Kings Canyon National Park,31
+CA,KIRKWOOD,13
+CA,LA HONDA,5
+CA,LA JOLLA,4
+CA,LA PUENTE,3
+CA,LAGUNA HILLS,1
+CA,LAGUNA NIGUEL,5
+CA,Lake Elsinore,1
+CA,LAKE FOREST,3
+CA,Lakeshore,90
+CA,LITTLE RIVER,4
+CA,LODI,8
+CA,LONG BEACH,1
+CA,LOS ANGELES,248
+CA,MAMMOTH LAKES,146
+CA,MARINA,8
+CA,MIDPINES,4
+CA,MILL CREEK,21
+CA,MIRAMONTE,68
+CA,MISSION VIEJO,6
+CA,Mono Hot Springs,3
+CA,MONTCLAIR,2
+CA,Monterey,25
+CA,MONTROSE,1
+CA,Moreno Valley,4
+CA,NAPA,11
+CA,NEVADA CITY,16
+CA,NEWPORT BEACH,5
+CA,Norden,57
+CA,NORTH HOLLYWOOD,1
+CA,OAKHURST,8
+CA,Oakland,8
+CA,OCCIDENTAL,1
+CA,OCEANO,9
+CA,Oceanside,3
+CA,OLYMPIC VALLEY,29
+CA,OLYMPIC VLY,2
+CA,Pacific Grove,8
+CA,PACIFICA,45
+CA,PALM SPRINGS,6
+CA,PASADENA,1
+CA,Paso Robles,15
+CA,Pescadero,4
+CA,PETALUMA,11
+CA,PINECREST,4
+CA,PIONEER,51
+CA,Pollock Pines,46
+CA,Porter Ranch,1
+CA,Rancho Santa Fe,1
+CA,RESEDA,1
+CA,ROSEVILLE,9
+CA,ROWLAND HEIGHTS,2
+CA,S LAKE TAHOE,67
+CA,Sacramento,3
+CA,SAN BRUNO,3
+CA,SAN CLEMENTE,2
+CA,SAN DIEGO,805
+CA,SAN FRANCISCO,274
+CA,SAN JOSE,5
+CA,SAN PABLO,1
+CA,SAN RAFAEL,11
+CA,SAN SIMEON,18
+CA,Santa Barbara,36
+CA,SANTA CRUZ,418
+CA,SANTA MONICA,4
+CA,SANTA ROSA,39
+CA,SANTA YSABEL,1
+CA,Sattley,4
+CA,Sausalito,1
+CA,Seaside,3
+CA,SEQ NATL PK,3
+CA,SEQUOIA NATIONAL PARK,31
+CA,SHAVER LAKE,19
+CA,SIERRA MADRE,1
+CA,Soda Springs,68
+CA,SOLANA BEACH,4
+CA,SOQUEL,30
+CA,SOUTH GATE,1
+CA,SOUTH LAKE TAHOE,1376
+CA,Strawberry,3
+CA,SUSANVILLE,13
+CA,SYLMAR,29
+CA,TAHOE CITY,201
+CA,TAHOE VISTA,143
+CA,TAHOMA,9
+CA,Tehachapi,2
+CA,TRINITY CENTER,1
+CA,TRUCKEE,265
+CA,TUOLUMNE MEADOWS,33
+CA,UNION CITY,1
+CA,UPPER LAKE,3
+CA,VALLEJO,107
+CA,Valyermo,1
+CA,VAN NUYS,1
+CA,VENICE,9
+CA,VISALIA,1
+CA,Vista,2
+CA,WARNER SPRINGS,3
+CA,WATSONVILLE,47
+CA,Wawona,16
+CA,WESTLAKE VILLAGE,2
+CA,WISHON,28
+CA,YOSEMITE,2
+CA,YOSEMITE NATIONAL PARK,195
+CO,Akron,1
+CO,ASPEN,522
+CO,AULT,4
+CO,AURORA,10
+CO,AVON,615
+CO,BAILEY,12
+CO,Basalt,162
+CO,BEAVER CREEK,10
+CO,BENNETT,2
+CO,BLUE RIVER,5
+CO,BOULDER,3
+CO,BRECKENRIDGE,279
+CO,BROOMFIELD,2
+CO,Buena Vista,27
+CO,CANON CITY,4
+CO,CARBONDALE,74
+CO,CENTENNIAL,6
+CO,COLORADO SPRINGS,234
+CO,COMO,1
+CO,CRAIG,2
+CO,CREEDE,21
+CO,CRESTED BUTTE,35
+CO,CRIPPLE CREEK,6
+CO,DEL NORTE,2
+CO,DENVER,249
+CO,DILLON,63
+CO,DURANGO,38
+CO,EAGLE,4
+CO,EDWARDS,66
+CO,EL JEBEL,6
+CO,ELBERT,11
+CO,EMPIRE,11
+CO,ENGLEWOOD,11
+CO,ESTES PARK,1070
+CO,EVERGREEN,15
+CO,FAIRPLAY,6
+CO,FORT COLLINS,2
+CO,FORT LUPTON,1
+CO,FORT MORGAN,2
+CO,FRASER,112
+CO,FRISCO,92
+CO,GEORGETOWN,5
+CO,GLENWOOD SPGS,9
+CO,GLENWOOD SPRINGS,106
+CO,GOLDEN,28
+CO,Granby,267
+CO,GRAND JUNCTION,4
+CO,Grand Lake,160
+CO,GRANT,1
+CO,GREELEY,3
+CO,GUNNISON,110
+CO,Gypsum,9
+CO,Idaho Springs,157
+CO,KEYSTONE,60
+CO,LAKE CITY,83
+CO,Lake George,19
+CO,Larkspur,44
+CO,LEADVILLE,12
+CO,LITTLETON,3
+CO,LONGMONT,5
+CO,LOUISVILLE,2
+CO,LOVELAND,2
+CO,Lyons,1
+CO,MANCOS,24
+CO,MANITOU SPRINGS,11
+CO,MINTURN,21
+CO,MOUNTAIN VILLAGE,12
+CO,Nathrop,79
+CO,Nederland,7
+CO,NEW CASTLE,2
+CO,Ouray,29
+CO,PAGOSA SPRINGS,39
+CO,Red Feather Lakes,12
+CO,RICO,1
+CO,Salida,37
+CO,SEDALIA,32
+CO,SHERIDAN,3
+CO,SILT,2
+CO,SILVERTHORNE,5
+CO,SILVERTON,28
+CO,Snowmass,1
+CO,Snowmass Village,205
+CO,"Snowmass Village,",2
+CO,SNOWMASS VLG,5
+CO,STEAMBOAT SPR,3
+CO,STEAMBOAT SPRINGS,181
+CO,SUPERIOR,1
+CO,TABERNASH,3
+CO,Telluride,35
+CO,THORNTON,9
+CO,VAIL,434
+CO,Ward,23
+CO,WESTMINSTER,7
+CO,WHEAT RIDGE,9
+CO,WINDSOR,1
+CO,Winter Park,41
+CT,BANTAM,12
+CT,BRIDGEPORT,2
+CT,CHESTER,24
+CT,COLEBROOK,56
+CT,DANBURY,1
+CT,DARIEN,45
+CT,DEEP RIVER,6
+CT,EAST HARTFORD,1
+CT,EAST LYME,5
+CT,ELLINGTON,6
+CT,GALES FERRY,1
+CT,GAYLORDSVILLE,1
+CT,GREENWICH,28
+CT,GRISWOLD,1
+CT,GROTON,15
+CT,GUILFORD,3
+CT,IVORYTON,4
+CT,Kent,149
+CT,LAKEVILLE,42
+CT,LITCHFIELD,15
+CT,MADISON,59
+CT,MARLBOROUGH,4
+CT,MASHANTUCKET,125
+CT,MIDDLEBURY,1
+CT,MORRIS,13
+CT,MYSTIC,11
+CT,NEW LONDON,3
+CT,NEW MILFORD,18
+CT,North Stonington,4
+CT,Norwalk,10
+CT,NORWICH,98
+CT,OAKDALE,3
+CT,OLD GREENWICH,1
+CT,OLD LYME,14
+CT,OLD SAYBROOK,8
+CT,PAWCATUCK,7
+CT,PLEASANT VALLEY,2
+CT,RIVERSIDE,6
+CT,SOUTH KENT,1
+CT,SOUTH WINDHAM,27
+CT,STAMFORD,485
+CT,TORRINGTON,35
+CT,UNCASVILLE,62
+CT,Washington,10
+CT,WASHINGTON DEPOT,2
+CT,Waterbury,31
+CT,WESTBROOK,3
+CT,WILTON,7
+CT,WINSTED,21
+CT,WOODSTOCK VALLEY,7
+CT,WOODSTOCK VLY,8
+DC,Washington,143
+DC,washington dc,1
+DE,BETHANY BEACH,91
+DE,DAGSBORO,7
+DE,DEWEY BEACH,102
+DE,DOVER,7
+DE,FENWICK ISLAND,66
+DE,FENWICK ISLE,8
+DE,FRANKFORD,220
+DE,GEORGETOWN,3
+DE,LAUREL,1
+DE,LEWES,124
+DE,Lincoln,16
+DE,Long Neck,29
+DE,Milford,1
+DE,MILLSBORO,15
+DE,MILLVILLE,79
+DE,NEWARK,41
+DE,OCEAN VIEW,425
+DE,REHOBOTH BCH,129
+DE,Rehoboth Beach,1489
+DE,SELBYVILLE,147
+EXV_STATE_CODE,EXV_CITY,1
+FL,ALTHA,1
+FL,AMELIA ISLAND,5
+FL,APOPKA,5
+FL,AVENTURA,1
+FL,BELLE ISLE,1
+FL,BIG PINE KEY,13
+FL,Boca Raton,62
+FL,BONITA SPRINGS,2
+FL,BRANDON,18
+FL,CANTONMENT,14
+FL,CLEARWATER,5
+FL,CLEARWATER BEACH,2
+FL,Clermont,1
+FL,DAVENPORT,8
+FL,DAYT BCH SH,2
+FL,DAYTONA BEACH,7
+FL,DAYTONA BEACH SHORES,1
+FL,DE LEON SPRINGS,3
+FL,DEFUNIAK SPRINGS,2
+FL,Delray Beach,5
+FL,Destin,831
+FL,Duck Key,1
+FL,Fernandina Beach,62
+FL,Fort Lauderdale,4
+FL,FORT MYERS,9
+FL,FORT PIERCE,2
+FL,FORT WALTON BEACH,174
+FL,FREEPORT,280
+FL,GAINESVILLE,1
+FL,GULF BREEZE,1
+FL,Hollywood,1
+FL,Homestead,19
+FL,ISLAMORADA,10
+FL,JACKSONVILLE,1
+FL,JUPITER,9
+FL,KEY LARGO,12
+FL,KEY WEST,30
+FL,KISSIMMEE,77
+FL,LAKE BUENA VISTA,1
+FL,LAKE MARY,1
+FL,LAKE WALES,25
+FL,LAKELAND,2
+FL,LARGO,29
+FL,LAUDERHILL,1
+FL,Longwood,1
+FL,LYNN HAVEN,2
+FL,MARATHON,86
+FL,MARCO ISLAND,8
+FL,MIAMI,19
+FL,Miami Beach,68
+FL,MIRAMAR BEACH,59
+FL,NAPLES,31
+FL,NICEVILLE,1
+FL,north miami,1
+FL,OCALA,4
+FL,Okeechobee,1
+FL,ORLANDO,1549
+FL,Pace,1
+FL,PALM BEACH GARDENS,32
+FL,PALM COAST,3
+FL,PANAMA CITY,170
+FL,PANAMA CITY BEACH,1657
+FL,PARKLAND,11
+FL,PENSACOLA,71
+FL,POMPANO BEACH,1
+FL,PORT SAINT JOE,1
+FL,RIVER RANCH,3
+FL,SAINT AUGUSTINE,9
+FL,SAINT CLOUD,3
+FL,SAINT PETERSBURG,2
+FL,SANDESTIN,2
+FL,SANTA ROSA BEACH,133
+FL,SARASOTA,3
+FL,Sebring,1
+FL,Shalimar,4
+FL,ST AUGUSTINE,4
+FL,ST PETERSBURG,1
+FL,SUNRISE,1
+FL,TAMPA,33
+FL,TEMPLE TERRACE,1
+FL,Vero Beach,4
+FL,WEST PALM BEACH,10
+FL,Windermere,2
+FL,WINTER GARDEN,4521
+FL,Winter Park,4
+GA,ACWORTH,1
+GA,ALPHARETTA,1
+GA,ATLANTA,15
+GA,AUSTELL,4
+GA,AVONDALE ESTATES,1
+GA,BRUNSWICK,2
+GA,CARROLLTON,1
+GA,CARTERSVILLE,5
+GA,CLARKESVILLE,4
+GA,CLAYTON,56
+GA,CLEVELAND,125
+GA,CUMMING,1
+GA,Dacula,1
+GA,DAHLONEGA,2
+GA,DALTON,1
+GA,Decatur,2
+GA,Greensboro,58
+GA,Helen,13
+GA,HIAWASSEE,17
+GA,JEKYLL ISLAND,10
+GA,KENNESAW,1
+GA,KINGSLAND,1
+GA,Lavonia,2
+GA,LAWRENCEVILLE,2
+GA,LITHONIA,1
+GA,MARIETTA,77
+GA,Mountain City,2
+GA,RABUN GAP,10
+GA,RUTLEDGE,14
+GA,SAINT SIMONS ISLAND,276
+GA,SAVANNAH,7
+GA,SEA ISLAND,6
+GA,South Fulton,1
+GA,ST SIMONS ISLAND,4
+GA,St. Simons Island,1
+GA,STONE MOUNTAIN,1
+GA,SUWANEE,5
+GA,TYBEE ISLAND,123
+GA,YOUNG HARRIS,14
+HI,Eleele,12
+HI,HAIKU,1
+HI,HAUULA,2
+HI,HILO,4
+HI,HONOLULU,169
+HI,KAHULUI,1
+HI,KAILUA KONA,17
+HI,KAMUELA,53
+HI,KANEOHE,16
+HI,KAPAA,24
+HI,Kapa'a,1
+HI,KAPOLEI,52
+HI,KIHEI,82
+HI,KOLOA,10
+HI,Lahaina,162
+HI,Lanai City,37
+HI,Lihue,16
+HI,PRINCEVILLE,2
+HI,WAIKOLOA,209
+HI,WAILEA,1
+HI,WAILUKU,5
+IA,ALBIA,1
+IA,ALTOONA,375
+IA,AMES,2
+IA,ANKENY,1
+IA,ARNOLDS PARK,311
+IA,BETTENDORF,2
+IA,BOONE,14
+IA,CARROLL,2
+IA,CEDAR RAPIDS,5
+IA,CLEAR LAKE,10
+IA,CLIVE,5
+IA,CORALVILLE,4
+IA,COUNCIL BLUFFS,2
+IA,DAVENPORT,3
+IA,DES MOINES,6
+IA,Dubuque,20
+IA,FAIRFIELD,3
+IA,GUTTENBERG,1
+IA,INDIANOLA,2
+IA,MARION,1
+IA,MARSHALLTOWN,2
+IA,MASON CITY,2
+IA,Milford,34
+IA,MOUNT PLEASANT,1
+IA,NEW LIBERTY,4
+IA,Okoboji,48
+IA,SIOUX CITY,3
+IA,SOLON,2
+IA,SPENCER,1
+IA,SPIRIT LAKE,109
+IA,WATERLOO,48
+IA,WDM,3
+IA,WEST DES MOINES,5
+IA,Williamsburg,1
+ID,BANKS,2
+ID,BLACKFOOT,2
+ID,BOISE,10
+ID,CALDWELL,1
+ID,CASCADE,24
+ID,COEUR D ALENE,74
+ID,Donnelly,28
+ID,DRIGGS,80
+ID,HAILEY,1
+ID,Harrison,5
+ID,IDAHO FALLS,5
+ID,Island Park,33
+ID,Kellogg,27
+ID,Ketchum,27
+ID,KIMBERLY,2
+ID,McCall,129
+ID,MERIDIAN,5
+ID,NEW PLYMOUTH,2
+ID,Nordman,2
+ID,OSBURN,32
+ID,POCATELLO,4
+ID,PONDERAY,12
+ID,POST FALLS,13
+ID,PRIEST LAKE,4
+ID,REXBURG,3
+ID,RIGBY,4
+ID,SANDPOINT,6
+ID,Stanley,65
+ID,Sun Valley,606
+ID,SWAN VALLEY,5
+ID,Tamarack,94
+ID,TWIN FALLS,3
+ID,Victor,1
+ID,WALLACE,6
+IL,ALSIP,1
+IL,ALTON,4
+IL,ARLINGTON HEIGHTS,1
+IL,AURORA,2
+IL,BELLEVILLE,1
+IL,Berwyn,2
+IL,CARPENTERSVILLE,1
+IL,Cary,2
+IL,CASEYVILLE,2
+IL,CHICAGO,5301
+IL,CRESTWOOD,1
+IL,CUBA,2
+IL,DES PLAINES,1
+IL,DOWNERS GROVE,3
+IL,EDWARDSVILLE,1
+IL,ELMHURST,1
+IL,ELMWOOD PARK,1
+IL,ERIE,2
+IL,EVANSTON,15
+IL,FRANKFORT,18
+IL,GALENA,30
+IL,GALESBURG,2
+IL,Glencoe,11
+IL,Glenview,12
+IL,GODFREY,2
+IL,GRANVILLE,3
+IL,GURNEE,378
+IL,HICKORY HILLS,1
+IL,HIGHLAND PARK,1
+IL,HOFFMAN ESTATES,2
+IL,HOMER GLEN,4
+IL,HUDSON,4
+IL,INGLESIDE,17
+IL,ITASCA,16
+IL,LAKE ZURICH,15
+IL,LEAF RIVER,2
+IL,LINCOLNWOOD,2
+IL,LISLE,17
+IL,Lombard,1
+IL,LONG GROVE,20
+IL,MANTENO,1
+IL,METAMORA,2
+IL,MORTON,2
+IL,NAPERVILLE,2
+IL,NILES,1
+IL,NORRIDGE,1
+IL,NORTHBROOK,4
+IL,OAK LAWN,5
+IL,OAK PARK,6
+IL,Oglesby,26
+IL,ORLAND PARK,4
+IL,PARK RIDGE,1
+IL,PEORIA,4
+IL,Princeton,2
+IL,Prospect Heights,1
+IL,QUINCY,4
+IL,ROCK FALLS,2
+IL,ROODHOUSE,3
+IL,SAINT CHARLES,1
+IL,Schaumburg,36
+IL,SKOKIE,4
+IL,Tinley Park,2
+IL,TISKILWA,1
+IL,VOLO,12
+IL,WATERLOO,1
+IL,WAUKEGAN,45
+IL,YORKVILLE,1
+IL,ZION,5
+IN,AUBURN,2
+IN,BENNINGTON,13
+IN,BLOOMINGTON,23
+IN,BROWNSTOWN,4
+IN,FORT WAYNE,3
+IN,FRANKLIN,1
+IN,FREMONT,5
+IN,FRENCH LICK,24
+IN,INDIANAPOLIS,4
+IN,La Porte,3
+IN,MARSHALL,38
+IN,Michigan City,5
+IN,MONTICELLO,191
+IN,Muncie,3
+IN,NASHVILLE,7
+IN,North Webster,18
+IN,RICHMOND,1
+IN,SAINT PAUL,2
+IN,SANTA CLAUS,323
+IN,Valparaiso,5
+IN,WOLCOTTVILLE,4
+IN,ZIONSVILLE,4
+KS,EL DORADO,1
+KS,EMPORIA,7
+KS,GREAT BEND,2
+KS,HAYS,2
+KS,HUTCHINSON,2
+KS,INDEPENDENCE,2
+KS,JUNCTION CITY,5
+KS,KANSAS CITY,2
+KS,Lawrence,2
+KS,LIBERAL,2
+KS,Lincoln,1
+KS,MANHATTAN,1
+KS,MISSION,1
+KS,MONTEZUMA,2
+KS,OLATHE,8
+KS,OVERLAND PARK,85
+KS,PITTSBURG,2
+KS,SALINA,4
+KS,Shawnee Mission,1
+KS,TOPEKA,2
+KS,TOWANDA,2
+KS,VIOLA,1
+KS,WICHITA,19
+KS,WINFIELD,2
+KY,BENTON,5
+KY,BLUE RIDGE MANOR,3
+KY,BURLINGTON,21
+KY,CAVE CITY,13
+KY,Covington,4
+KY,DAWSON SPRINGS,5
+KY,Highland Heights,7
+KY,LOUISVILLE,87
+KY,MAMMOTH CAVE,12
+KY,NANCY,7
+KY,NEWPORT,63
+KY,PADUCAH,2
+KY,SHEPHERDSVILLE,10
+KY,UNION,3
+LA,METAIRIE,2
+LA,NEW ORLEANS,31
+LA,POLLOCK,1
+MA,ALLSTON,9
+MA,AMESBURY,21
+MA,ANDOVER,2
+MA,AQUINNAH,12
+MA,ARLINGTON,3
+MA,ASHBY,7
+MA,ASHLAND,8
+MA,ATTLEBORO,1
+MA,BARNSTABLE,15
+MA,BECKET,156
+MA,Bedford,1
+MA,BEVERLY,11
+MA,BILLERICA,10
+MA,BOSTON,788
+MA,BOURNE,4
+MA,BOXBOROUGH,1
+MA,BOXFORD,7
+MA,BRAINTREE,12
+MA,Brewster,219
+MA,BRIGHTON,10
+MA,BROCKTON,19
+MA,BROOKLINE,13
+MA,BURLINGTON,5
+MA,Buzzards Bay,103
+MA,Cambridge,24
+MA,CANTON,25
+MA,CENTERVILLE,35
+MA,CHARLESTOWN,5
+MA,CHARLTON,3
+MA,CHATHAM,174
+MA,CHELMSFORD,15
+MA,CHELSEA,11
+MA,CHILMARK,11
+MA,COTUIT,7
+MA,Danvers,10
+MA,DEDHAM,5
+MA,DENNIS,75
+MA,Dennis Port,263
+MA,Dennisport,6
+MA,DORCHESTER,39
+MA,DORCHESTER CENTER,2
+MA,DUXBURY,12
+MA,E BROOKFIELD,1
+MA,EAST BOSTON,9
+MA,EAST BROOKFIELD,12
+MA,east dennis,18
+MA,EAST FALMOUTH,190
+MA,EAST HARWICH,5
+MA,EAST OTIS,31
+MA,EAST SANDWICH,2
+MA,EAST WAREHAM,8
+MA,EAST WEYMOUTH,11
+MA,EASTHAM,219
+MA,Edgartown,432
+MA,Everett,4
+MA,FALMOUTH,116
+MA,FORESTDALE,6
+MA,FRAMINGHAM,60
+MA,GLOUCESTER,30
+MA,GRANVILLE,9
+MA,GREAT BARRINGTON,87
+MA,GROTON,24
+MA,GT BARRINGTON,25
+MA,HANCOCK,20
+MA,HARWICH,183
+MA,Harwich Port,183
+MA,Harwichport,1
+MA,HAVERHILL,15
+MA,HINGHAM,11
+MA,HINSDALE,214
+MA,Holbrook,1
+MA,Hopkinton,1
+MA,HULL,12
+MA,HYANNIS,546
+MA,JAMAICA PLAIN,2
+MA,KINGSTON,106
+MA,Lawrence,7
+MA,LENOX,85
+MA,LEXINGTON,10
+MA,LITTLETON,2
+MA,MALDEN,37
+MA,MANSFIELD,6
+MA,MARION,2
+MA,MARLBOROUGH,22
+MA,MARSHFIELD,4
+MA,Marstons Mills,19
+MA,MASHPEE,107
+MA,MATTAPAN,2
+MA,MATTAPOISETT,16
+MA,MEDFORD,31
+MA,MELROSE,4
+MA,MIDDLEBORO,21
+MA,Middleborough,2
+MA,Milford,10
+MA,MILTON,2
+MA,Monterey,22
+MA,MOUNT WASHINGTON,3
+MA,MT WASHINGTON,9
+MA,N FALMOUTH,5
+MA,NANTUCKET,1202
+MA,NATICK,10
+MA,Needham,10
+MA,NEEDHAM HEIGHTS,5
+MA,NEWBURYPORT,1
+MA,NEWTON,5
+MA,NEWTONVILLE,1
+MA,North Adams,32
+MA,NORTH ANDOVER,13
+MA,NORTH ATTLEBORO,1
+MA,NORTH BILLERICA,14
+MA,North Cambridge,1
+MA,NORTH CHATHAM,3
+MA,NORTH CHELMSFORD,8
+MA,NORTH DARTMOUTH,1
+MA,North Eastham,60
+MA,NORTH FALMOUTH,2
+MA,NORTH OXFORD,4
+MA,NORTH READING,5
+MA,North Truro,132
+MA,"North Truro,",1
+MA,NORTHAMPTON,1
+MA,Northborough,1
+MA,Norwood,41
+MA,OAK BLUFFS,490
+MA,Oakham,6
+MA,ONSET,1
+MA,ORLEANS,162
+MA,OSTERVILLE,31
+MA,Otis,49
+MA,PALMER,76
+MA,PEABODY,9
+MA,PEMBROKE,42
+MA,Peru,22
+MA,PITTSFIELD,139
+MA,PLYMOUTH,76
+MA,PROVINCETOWN,583
+MA,QUINCY,76
+MA,RANDOLPH,6
+MA,REVERE,28
+MA,ROCKPORT,9
+MA,ROSLINDALE,17
+MA,ROXBURY,1
+MA,S YARMOUTH,73
+MA,Salem,9
+MA,SALISBURY,12
+MA,SANDWICH,59
+MA,Saugus,10
+MA,SCITUATE,2
+MA,SHREWSBURY,13
+MA,Siasconset,23
+MA,SOMERVILLE,33
+MA,SOUTH BOSTON,1
+MA,SOUTH CHATHAM,17
+MA,SOUTH DENNIS,95
+MA,South Easton,2
+MA,SOUTH EGREMONT,28
+MA,South Orleans,3
+MA,South Wellfleet,9
+MA,SOUTH WEYMOUTH,3
+MA,SOUTH YARMOUTH,164
+MA,Southborough,1
+MA,SPRINGFIELD,165
+MA,STOCKBRIDGE,12
+MA,STOUGHTON,9
+MA,SWAMPSCOTT,2
+MA,Taunton,8
+MA,TEATICKET,220
+MA,TEWKSBURY,5
+MA,Tisbury,3
+MA,TRURO,76
+MA,VINEYARD HAVEN,276
+MA,VINEYARD HVN,26
+MA,W BARNSTABLE,10
+MA,W STOCKBRIDGE,11
+MA,W Yarmouth,1
+MA,WAKEFIELD,7
+MA,WALTHAM,26
+MA,WAQUOIT,1
+MA,WAREHAM,7
+MA,WATERTOWN,4
+MA,WEBSTER,1
+MA,WELLFLEET,203
+MA,West Barnstable,1
+MA,WEST DENNIS,33
+MA,West Harwich,42
+MA,WEST NEWTON,1
+MA,WEST ROXBURY,37
+MA,WEST STOCKBRIDGE,41
+MA,WEST TISBURY,15
+MA,WEST YARMOUTH,1042
+MA,WESTBOROUGH,10
+MA,WESTMINSTER,2
+MA,WESTON,1
+MA,WEYMOUTH,33
+MA,Williamsburg,4
+MA,WILLIAMSTOWN,35
+MA,Wilmington,6
+MA,WINTHROP,4
+MA,WOBURN,26
+MA,WOODS HOLE,6
+MA,WORCESTER,14
+MA,YARMOUTH,2
+MA,Yarmouth Port,29
+MD,ABERDEEN,21
+MD,ABINGDON,12
+MD,ACCIDENT,12
+MD,ADAMSTOWN,1
+MD,ADELPHI,7
+MD,Annapolis,146
+MD,ASHTON,1
+MD,ASPEN HILL,3
+MD,BALTIMORE,129
+MD,BEL AIR,16
+MD,BELCAMP,8
+MD,BELTSVILLE,14
+MD,BERLIN,99
+MD,BETHESDA,61
+MD,Bowie,9
+MD,BROOKLYN,1
+MD,Brooklyn Park,1
+MD,CALIFORNIA,3
+MD,Cambridge,92
+MD,CAPITOL HEIGHTS,10
+MD,CARROLLTON,1
+MD,CASCADE,47
+MD,CATONSVILLE,9
+MD,CENTREVILLE,2
+MD,CHESAPEAK BCH,7
+MD,CHESTERTOWN,35
+MD,CHEVY CHASE,48
+MD,CLINTON,1
+MD,COCKEYSVILLE,23
+MD,COLLEGE PARK,12
+MD,COLUMBIA,40
+MD,CONOWINGO,1
+MD,Corrollton,1
+MD,Crofton,28
+MD,Crownsville,1
+MD,CUMBERLAND,16
+MD,DISTRICT HEIGHTS,1
+MD,DUNDALK,6
+MD,EDGEWATER,4
+MD,ELKRIDGE,24
+MD,ELKTON,3
+MD,ELLICOTT CITY,35
+MD,Fort Meade,1
+MD,FORT WASHINGTON,7
+MD,FREDERICK,200
+MD,FT WASHINGTON,1
+MD,GAITHERSBURG,162
+MD,GALESVILLE,2
+MD,GARRISON,10
+MD,GERMANTOWN,118
+MD,GLEN BURNIE,49
+MD,GREENBELT,8
+MD,GWYNN OAK,1
+MD,HAGERSTOWN,8
+MD,HANOVER,49
+MD,HUGHESVILLE,7
+MD,HYATTSVILLE,76
+MD,JESSUP,5
+MD,JOPPA,8
+MD,KENSINGTON,3
+MD,KNOXVILLE,2
+MD,LANDOVER,28
+MD,LANHAM,18
+MD,LARGO,6
+MD,LAUREL,116
+MD,LEXINGTON PARK,9
+MD,LINTHICUM HEIGHTS,1
+MD,LUTHERVILLE TIMONIUM,2
+MD,MARYLAND CITY,1
+MD,MC HENRY,31
+MD,McHenry,8
+MD,MIDDLE RIVER,10
+MD,MILLERSVILLE,2
+MD,MITCHELLVILLE,6
+MD,MONKTON,4
+MD,MONTGOMERY VILLAGE,13
+MD,MOUNT RAINIER,7
+MD,Mt Rainier,1
+MD,NEW CARROLLTN,1
+MD,NEW CARROLLTON,62
+MD,NEWBURG,13
+MD,NORTH BETHESDA,18
+MD,NORTH EAST,44
+MD,NOTTINGHAM,25
+MD,Oakland,5
+MD,OCEAN CITY,7337
+MD,OCEAN PINES,50
+MD,Odenton,54
+MD,OLNEY,9
+MD,OWINGS MILLS,40
+MD,OXON HILL,15
+MD,PARKVILLE,7
+MD,PASADENA,19
+MD,PIKESVILLE,27
+MD,POTOMAC,1
+MD,RANDALLSTOWN,17
+MD,REISTERSTOWN,12
+MD,RISING SUN,23
+MD,ROCKVILLE,226
+MD,ROSEDALE,8
+MD,SABILLASVILLE,3
+MD,SALISBURY,1
+MD,SAVAGE,6
+MD,SEABROOK,3
+MD,SEVERN,33
+MD,Severna Park,1
+MD,SILVER SPRING,205
+MD,SNOW HILL,1
+MD,ST MICHAELS,5
+MD,SUITLAND,12
+MD,TAKOMA PARK,3
+MD,TEMPLE HILLS,14
+MD,THURMONT,55
+MD,TIMONIUM,1
+MD,Towson,41
+MD,UPPER MARLBORO,62
+MD,Waldorf,29
+MD,West Ocean City,4
+MD,Whaleyville,1
+MD,WHEATON,14
+MD,WILLIAMSPORT,10
+MD,WINDSOR MILL,14
+MD,WORTON,40
+ME,AUBURN,1
+ME,AUGUSTA,11
+ME,BANGOR,34
+ME,BAR HARBOR,578
+ME,BEAVER COVE,1
+ME,BELFAST,25
+ME,BELGRADE,80
+ME,Belgrade Lakes,2
+ME,BERNARD,8
+ME,BERWICK,1
+ME,BIDDEFORD,23
+ME,BLUE HILL,8
+ME,BOOTHBAY,43
+ME,BOOTHBAY HARBOR,193
+ME,BOOTHBAY HBR,39
+ME,BRIDGTON,87
+ME,BROOKSVILLE,37
+ME,BRUNSWICK,6
+ME,BRYANT POND,4
+ME,BUXTON,2
+ME,CAMDEN,172
+ME,Cape Elizabeth,1
+ME,CAPE NEDDICK,46
+ME,Caratunk,8
+ME,CASCO,119
+ME,CASTINE,6
+ME,Chebeague Island,12
+ME,COPLIN PLT,1
+ME,DALLAS HILL PLT,1
+ME,DAMARISCOTTA,14
+ME,DENMARK,49
+ME,DIAMOND COVE,7
+ME,EAST BOOTHBAY,36
+ME,EASTPORT,6
+ME,ELIOT,10
+ME,ELLSWORTH,59
+ME,FAYETTE,52
+ME,FREEDOM,4
+ME,FREEPORT,9
+ME,FRYE ISLAND,8
+ME,FRYEBURG,35
+ME,GEORGETOWN,2
+ME,Gorham,2
+ME,GOULDSBORO,3
+ME,GRAND LAKE STREAM,2
+ME,GRAND LK STRM,2
+ME,GREENVILLE,67
+ME,GREENVLLE JCT,1
+ME,HANCOCK,4
+ME,HARPSWELL,12
+ME,Harrison,52
+ME,HARTFORD,16
+ME,Hollis Center,3
+ME,HOPE,21
+ME,Islesboro,2
+ME,JACKMAN,15
+ME,KENNEBUNK,70
+ME,KENNEBUNKPORT,74
+ME,KINGFIELD,11
+ME,KITTERY,144
+ME,KITTERY POINT,2
+ME,Lamoine,1
+ME,LEBANON,3
+ME,LEWISTON,1
+ME,LINCOLNVILLE,13
+ME,LONG ISLAND,5
+ME,LOVELL,12
+ME,LUBEC,7
+ME,Monmouth,110
+ME,MONTVILLE,8
+ME,Mount Desert,4
+ME,MOUNT VERNON,106
+ME,NAPLES,148
+ME,NEW GLOUCESTER,2
+ME,NEW HARBOR,26
+ME,NEWAGEN,1
+ME,NEWCASTLE,17
+ME,Newry,57
+ME,NOBLEBORO,5
+ME,NORTH HAVEN,4
+ME,Northeast Harbor,28
+ME,Oakland,98
+ME,Ocean Park,2
+ME,OGUNQUIT,243
+ME,OLD ORCHARD BEACH,717
+ME,OLD ORCHD BCH,161
+ME,OTISFIELD,31
+ME,OXFORD,29
+ME,PARSONSFIELD,10
+ME,Phippsburg,27
+ME,POLAND,98
+ME,POLAND SPRING,26
+ME,PORTER,17
+ME,Portland,148
+ME,Princeton,3
+ME,Rangeley,92
+ME,RAYMOND,89
+ME,READFIELD,2
+ME,ROCKLAND,92
+ME,ROCKPORT,59
+ME,ROME,36
+ME,S PORTLAND,3
+ME,Saco,335
+ME,SAINT GEORGE,3
+ME,SANFORD,10
+ME,SCARBOROUGH,49
+ME,SEAL COVE,8
+ME,Seal Harbor,24
+ME,SEBAGO,2
+ME,SKOWHEGAN,1
+ME,Smithfield,109
+ME,South Casco,36
+ME,South Portland,38
+ME,SOUTHPORT,30
+ME,SOUTHWEST HARBOR,75
+ME,SOUTHWEST HBR,10
+ME,SPRUCE HEAD,7
+ME,STANDISH,1
+ME,SWEDEN,30
+ME,TENANTS HARBOR,7
+ME,THE FORKS PLT,29
+ME,TOPSHAM,2
+ME,TRENTON,39
+ME,Washington,41
+ME,Waterford,51
+ME,WATERVILLE,4
+ME,WAYNE,34
+ME,WELD,12
+ME,WELLS,187
+ME,WEST BOOTHBAY HARBOR,2
+ME,West Forks,11
+ME,WESTBROOK,10
+ME,WINSLOW,33
+ME,WINTHROP,15
+ME,YORK,196
+ME,York Beach,8
+MI,ALMONT,2
+MI,ALPENA,3
+MI,ANN ARBOR,18
+MI,Auburn Hills,16
+MI,AUGUSTA,4
+MI,BATTLE CREEK,7
+MI,BAY HARBOR,2
+MI,Beaver Island,35
+MI,BELLAIRE,130
+MI,BENZONIA,18
+MI,Bergland,2
+MI,BEULAH,22
+MI,BINGHAM FARMS,55
+MI,BLOOMINGDALE,1
+MI,BOYNE CITY,75
+MI,BOYNE FALLS,258
+MI,CADILLAC,24
+MI,CARP LAKE,5
+MI,CASEVILLE,54
+MI,CASSOPOLIS,24
+MI,CEDARVILLE,26
+MI,CENTRAL LAKE,17
+MI,CHARLEVOIX,100
+MI,CHEBOYGAN,31
+MI,CHESTERFIELD,7
+MI,Christmas,9
+MI,COPPER CITY,1
+MI,COPPER HARBOR,41
+MI,CROSS VILLAGE,27
+MI,CROSWELL,12
+MI,Decatur,86
+MI,DIMONDALE,2
+MI,DOUGLAS,2
+MI,DOWLING,3
+MI,Drummond Island,16
+MI,EAST LANSING,1
+MI,EAST TAWAS,23
+MI,EASTPOINTE,1
+MI,Elk Rapids,31
+MI,EMPIRE,13
+MI,FENTON,5
+MI,FRANKENMUTH,49
+MI,FRANKFORT,12
+MI,FREMONT,14
+MI,GAYLORD,126
+MI,GRAND BLANC,3
+MI,GRAND MARAIS,19
+MI,GRAND RAPIDS,6
+MI,GRAYLING,23
+MI,HAMTRAMCK,1
+MI,HANCOCK,4
+MI,HARBOR SPGS,27
+MI,Harbor Springs,220
+MI,HARSENS IS,4
+MI,HARSENS ISLAND,16
+MI,HILLSDALE,1
+MI,HOLLY,15
+MI,Houghton,44
+MI,HOUGHTON LAKE,3
+MI,HOUGHTON TOWNSHIP,1
+MI,HOWELL,6
+MI,INDIAN RIVER,61
+MI,INTERLOCHEN,198
+MI,JACKSON,17
+MI,Kalamazoo,14
+MI,KALKASKA,14
+MI,KENTWOOD,5
+MI,LAKE LEELANAU,13
+MI,Leland,14
+MI,LEONARD,6
+MI,LIVONIA,1
+MI,Ludington,52
+MI,MACKINAC IS,36
+MI,Mackinac Island,456
+MI,MACKINAW CITY,338
+MI,MADISON HEIGHTS,1
+MI,Mancelona,9
+MI,MAPLE CITY,24
+MI,MARENISCO,5
+MI,MARQUETTE,14
+MI,Mayville,1
+MI,Mears,4
+MI,MIDDLEVILLE,8
+MI,MOHAWK,3
+MI,MONROE,9
+MI,MOUNT PLEASANT,22
+MI,MT PLEASANT,14
+MI,MUNISING,118
+MI,NEW BUFFALO,8
+MI,NEWAYGO,3
+MI,NEWBERRY,2
+MI,NORTON SHORES,8
+MI,NOVI,2
+MI,OAK PARK,10
+MI,ORTONVILLE,118
+MI,OSCODA,14
+MI,PARADISE,17
+MI,PENTWATER,2
+MI,PETOSKEY,243
+MI,PIGEON,4
+MI,PLYMOUTH,4
+MI,PORT AUSTIN,1
+MI,RODNEY,22
+MI,ROMULUS,13
+MI,SAGINAW,3
+MI,SAINT IGNACE,132
+MI,Saint Joseph,15
+MI,SAUGATUCK,21
+MI,SAULT SAINTE MARIE,3
+MI,SHELBY,8
+MI,SOUTH HAVEN,206
+MI,SOUTHFIELD,1
+MI,St Ignace,13
+MI,St Joseph,1
+MI,St. Ignace,1
+MI,STEVENSVILLE,8
+MI,Tawas City,9
+MI,THOMPSONVILLE,120
+MI,THREE RIVERS,21
+MI,TRAVERSE CITY,413
+MI,Treetops Village,13
+MI,Troy,8
+MI,TWIN LAKE,22
+MI,UTICA,6
+MI,VANDERBILT,1
+MI,WAKEFIELD,3
+MI,Washington,1
+MI,West Branch,12
+MI,Wetmore,8
+MI,Williamsburg,52
+MI,YPSILANTI,1
+MI,ZEELAND,1
+MN,Aitkin,6
+MN,ALBERT LEA,2
+MN,ALEXANDRIA,138
+MN,ANNANDALE,24
+MN,APPLE VALLEY,2
+MN,AUSTIN,2
+MN,BATTLE LAKE,10
+MN,Baudette,5
+MN,BAXTER,3
+MN,BEAVER BAY,3
+MN,BEMIDJI,57
+MN,BLOOMINGTON,29
+MN,BRAINERD,93
+MN,BREEZY POINT,41
+MN,BURNSVILLE,3
+MN,Cambridge,4
+MN,CASS LAKE,33
+MN,Cloquet,1
+MN,COTTAGE GROVE,1
+MN,CRANE LAKE,30
+MN,CROSBY,7
+MN,CROSSLAKE,21
+MN,Deerwood,35
+MN,DETROIT LAKES,180
+MN,DILWORTH,3
+MN,DULUTH,204
+MN,Eagan,7
+MN,EAST GULL LAKE,9
+MN,EDEN PRAIRIE,4
+MN,ELY,43
+MN,EXCELSIOR,7
+MN,FALCON HEIGHTS,2
+MN,GILBERT,3
+MN,GRAND MARAIS,183
+MN,Grand Portage,21
+MN,GRAND RAPIDS,19
+MN,GROVE CITY,2
+MN,HACKENSACK,27
+MN,HAWLEY,2
+MN,HENNING,1
+MN,Hinckley,37
+MN,ISLE,3
+MN,KENSINGTON,2
+MN,LAKE HUBERT,22
+MN,LAPORTE,16
+MN,LONGVILLE,8
+MN,LUTSEN,46
+MN,Mahnomen,2
+MN,MANKATO,5
+MN,MAPLE GROVE,2
+MN,MAPLE LAKE,8
+MN,Maplewood,1
+MN,MARSHALL,1
+MN,McGregor,19
+MN,MEDINA,3
+MN,MELROSE,4
+MN,MINNEAPOLIS,116
+MN,MINNETONKA,6
+MN,MONTEVIDEO,1
+MN,MONTICELLO,3
+MN,MOUNTAIN IRON,4
+MN,NEW ULM,2
+MN,NISSWA,210
+MN,Onamia,57
+MN,Orr,4
+MN,OSSEO,1
+MN,OWATONNA,8
+MN,Park Rapids,11
+MN,Paynesville,6
+MN,PELICAN RAPIDS,3
+MN,PEQUOT LAKES,36
+MN,Perham,14
+MN,PINE RIVER,39
+MN,PLYMOUTH,14
+MN,RICE,2
+MN,RICHFIELD,61
+MN,ROCHESTER,7
+MN,ROGERS,4
+MN,SAINT CLOUD,6
+MN,SAINT PAUL,34
+MN,Schroeder,5
+MN,SHAKOPEE,531
+MN,SIDE LAKE,14
+MN,Silver Bay,2
+MN,SPICER,11
+MN,St Paul,2
+MN,Stanchfield,1
+MN,STILLWATER,7
+MN,THIEF RIVER FALLS,1
+MN,Tofte,43
+MN,TWIN VALLEY,1
+MN,TWO HARBORS,74
+MN,VADNAIS HEIGHTS,6
+MN,Wahkon,8
+MN,WALKER,42
+MN,WEST SAINT PAUL,2
+MN,WEST ST PAUL,3
+MN,WILLMAR,2
+MN,WINONA,2
+MN,WOODBURY,3
+MN,WORTHINGTON,4
+MO,ASH GROVE,1
+MO,Ballwin,1
+MO,BLUE SPRINGS,3
+MO,BRANSON,664
+MO,Branson west,325
+MO,CHESTERFIELD,10
+MO,COLUMBIA,7
+MO,DE SOTO,2
+MO,Farmington,1
+MO,FENTON,133
+MO,FESTUS,1
+MO,Gravois Mills,4
+MO,HAZELWOOD,3
+MO,Hollister,326
+MO,JEFFERSON CITY,2
+MO,JOPLIN,3
+MO,KAISER,2
+MO,KANSAS CITY,139
+MO,LAKE OZARK,132
+MO,LESTERVILLE,18
+MO,Manchester,2
+MO,MARYLAND HEIGHTS,68
+MO,MARYLAND HTS,88
+MO,MEXICO,1
+MO,Monroe City,25
+MO,NEW MADRID,2
+MO,NIXA,4
+MO,OSAGE BEACH,121
+MO,"Osage Beach,",4
+MO,PARKVILLE,1
+MO,PEVELY,6
+MO,POTOSI,15
+MO,RAYMORE,1
+MO,RAYTOWN,1
+MO,Reeds Spring,43
+MO,RICHMOND,1
+MO,RIDGEDALE,23
+MO,ROACH,1
+MO,ROCHEPORT,3
+MO,ROCKY MOUNT,13
+MO,ROLLA,15
+MO,SAINT CHARLES,2
+MO,SAINT LOUIS,199
+MO,SEDALIA,2
+MO,SPRINGFIELD,7
+MO,STEELVILLE,8
+MO,Troy,6
+MO,UNION,2
+MO,WARRENSBURG,2
+MO,WENTZVILLE,3
+MO,WRIGHT CITY,2
+MS,HATTIESBURG,59
+MS,Horn Lake,1
+MS,UTICA,41
+MT,ALBERTON,2
+MT,Babb,20
+MT,BELGRADE,10
+MT,BIG ARM,5
+MT,BIG SKY,453
+MT,Bigfork,95
+MT,Billings,93
+MT,BOZEMAN,161
+MT,Browning,253
+MT,Butte,21
+MT,CLYDE PARK,10
+MT,COLUMBIA FALLS,182
+MT,COLUMBIA FLS,2
+MT,COOKE CITY,45
+MT,CORAM,5
+MT,E GLACIER PK,2
+MT,East Glacier,2
+MT,EAST GLACIER PARK,139
+MT,Ennis,16
+MT,EUREKA,45
+MT,FORSYTH,5
+MT,GALLATIN GATEWAY,531
+MT,GALLATIN GTWY,1
+MT,GARDINER,244
+MT,GLASGOW,4
+MT,GREAT FALLS,17
+MT,GREENOUGH,5
+MT,HAMILTON,13
+MT,Havre,2
+MT,HELENA,9
+MT,HILGER,6
+MT,Hungry Horse,25
+MT,KALISPELL,137
+MT,KILA,1
+MT,Lake McDonald,3
+MT,LIBBY,1
+MT,LIVINGSTON,38
+MT,MARTIN CITY,22
+MT,MC ALLISTER,2
+MT,MILES CITY,7
+MT,MISSOULA,143
+MT,PHILIPSBURG,9
+MT,PLAINS,1
+MT,POLEBRIDGE,18
+MT,Polson,16
+MT,Pray,40
+MT,RED LODGE,58
+MT,ROBERTS,1
+MT,ROLLINS,2
+MT,SAINT MARY,1
+MT,SIDNEY,7
+MT,St Mary,2
+MT,SWAN LAKE,2
+MT,TOWNSEND,1
+MT,Virginia City,14
+MT,W YELLOWSTONE,34
+MT,WEST GLACIAR,1
+MT,WEST GLACIER,374
+MT,WEST YELLOWSTONE,389
+MT,White Sulphur Springs,13
+MT,WHITEFISH,423
+NC,ARAPAHOE,58
+NC,ASHEVILLE,66
+NC,ATLANTIC BEACH,67
+NC,"Atlantic Beach,",1
+NC,AVON,250
+NC,BALD HEAD ISLAND,110
+NC,Balsam,2
+NC,Banner Elk,7
+NC,BEAUFORT,1
+NC,Beech Mountain,104
+NC,BLACK MOUNTAIN,126
+NC,BLACK MTN,5
+NC,BLOWING ROCK,1
+NC,BOLIVIA,1
+NC,BREVARD,113
+NC,BRYSON CITY,19
+NC,BUXTON,48
+NC,CALABASH,31
+NC,CAMDEN,9
+NC,CARTHAGE,11
+NC,Cary,1
+NC,CEDAR MOUNTAIN,3
+NC,CEDAR MTN,3
+NC,CHARLOTTE,399
+NC,CHEROKEE,76
+NC,COROLLA,802
+NC,DUCK,38
+NC,Durham,7
+NC,EMERALD ISLE,30
+NC,FONTANA DAM,50
+NC,FUQUAY VARINA,1
+NC,Garner,2
+NC,Greensboro,5
+NC,HARKERS ISLAND,2
+NC,Hatteras,11
+NC,HENDERSONVILLE,170
+NC,HENDERSONVLLE,37
+NC,Hickory,2
+NC,HIGH POINT,2
+NC,HIGHLANDS,23
+NC,HOLDEN BEACH,1
+NC,Holly Ridge,9
+NC,HOLLY SPRINGS,1
+NC,HORSE SHOE,8
+NC,INDIAN TRAIL,1
+NC,JARVISBURG,1
+NC,KILL DEVIL HILLS,595
+NC,KILL DEVIL HL,34
+NC,KITTY HAWK,385
+NC,KNIGHTDALE,3
+NC,Lake Junaluska,45
+NC,LAKE LURE,38
+NC,Leland,8
+NC,LINVILLE,1
+NC,LITTLETON,6
+NC,LK JUNALUSKA,2
+NC,MAGGIE VALLEY,33
+NC,MANNS HARBOR,1
+NC,MANTEO,37
+NC,MARION,14
+NC,MOORESVILLE,4
+NC,Morehead City,15
+NC,MORRISVILLE,1
+NC,MURPHY,27
+NC,NAGS HEAD,324
+NC,NEWPORT,2
+NC,NORH CAROLINA,1
+NC,OAK ISLAND,68
+NC,OCEAN ISLE BEACH,36
+NC,OCRACOKE,3
+NC,OLD FORT,4
+NC,ORIENTAL,2
+NC,PINE KNOLL SHORES,7
+NC,PISGAH FOREST,3
+NC,PKS,7
+NC,RALEIGH,11
+NC,RANDLEMAN,1
+NC,REIDSVILLE,1
+NC,Ridgecrest,39
+NC,ROBBINSVILLE,15
+NC,Rodanthe,31
+NC,Salvo,7
+NC,SANFORD,2
+NC,SAPPHIRE,34
+NC,Shittier,1
+NC,Smithfield,2
+NC,SNEADS FERRY,32
+NC,SOPHIA,5
+NC,SOUTHERN SHORES,13
+NC,SOUTHPORT,3
+NC,STATESVILLE,3
+NC,SUGAR MOUNTAIN,8
+NC,SUNSET BEACH,10
+NC,SUPPLY,10
+NC,SURF CITY,18
+NC,SWANSBORO,11
+NC,SYLVA,1
+NC,Waves,15
+NC,WAYNESVILLE,18
+NC,WEAVERVILLE,2
+NC,Whittier,51
+NC,Wilmington,3
+NC,ZIRCONIA,102
+ND,ANETA,1
+ND,BEULAH,13
+ND,BISMARCK,62
+ND,Bowman,4
+ND,DICKINSON,47
+ND,EPPING,1
+ND,FARGO,25
+ND,GARRISON,21
+ND,GRAND FORKS,11
+ND,HAZEN,3
+ND,JAMESTOWN,7
+ND,Medora,340
+ND,Minot,46
+ND,OAKES,1
+ND,RIVERDALE,8
+ND,RUGBY,1
+ND,Sawyer,1
+ND,VALLEY CITY,4
+ND,WEST FARGO,4
+ND,WILLISTON,4
+NE,ARLINGTON,1
+NE,COLUMBUS,4
+NE,CRAWFORD,1
+NE,FAIRBURY,1
+NE,GRAND ISLAND,5
+NE,HASTINGS,2
+NE,Hershey,2
+NE,KEARNEY,21
+NE,KIMBALL,3
+NE,LEMOYNE,4
+NE,MONROE,2
+NE,Norfolk,4
+NE,North Platte,21
+NE,Ogallala,23
+NE,OMAHA,2
+NE,ONEILL,1
+NE,SCOTTSBLUFF,1
+NE,SIDNEY,28
+NE,VALENTINE,12
+NH,ALBANY,9
+NH,ALTON,26
+NH,Alton Bay,6
+NH,AMHERST,51
+NH,Antrim,16
+NH,BARNSTEAD,11
+NH,BARTLETT,29
+NH,Bedford,18
+NH,BERLIN,1
+NH,BOSCAWEN,4
+NH,BRETTON WOODS,117
+NH,BRISTOL,10
+NH,BROOKLINE,40
+NH,Center Conway,7
+NH,CENTER OSSIPEE,4
+NH,Center Sandwich,8
+NH,CENTER TUFTONBORO,14
+NH,CLAREMONT,20
+NH,CONCORD,8
+NH,Conway,24
+NH,DANBURY,8
+NH,DOVER,5
+NH,DUBLIN,16
+NH,Durham,58
+NH,EFFINGHAM,24
+NH,FRANCONIA,10
+NH,FRANKLIN,1
+NH,FREEDOM,191
+NH,GILFORD,54
+NH,GILMANTON,5
+NH,GILMANTON IRON WORKS,3
+NH,GLEN,289
+NH,Gorham,10
+NH,GRANTHAM,23
+NH,GREENFIELD,1
+NH,GROVETON,4
+NH,HAMPSTEAD,23
+NH,HAMPTON,827
+NH,Hampton Beach,14
+NH,HARTS LCTN,2
+NH,HARTS LOCATION,6
+NH,Hebron,67
+NH,HENNIKER,11
+NH,HOLDERNESS,170
+NH,INTERVALE,25
+NH,JACKSON,21
+NH,JAFFREY,3
+NH,Jefferson,32
+NH,KEENE,11
+NH,LACONIA,271
+NH,LANCASTER,40
+NH,LEBANON,29
+NH,Lincoln,365
+NH,LITTLETON,19
+NH,LYME,12
+NH,MADISON,28
+NH,Manchester,12
+NH,MEREDITH,122
+NH,MERRIMACK,1
+NH,MIRROR LAKE,38
+NH,MOULTONBORO,57
+NH,Moultonborough,92
+NH,N WOODSTOCK,39
+NH,NASHUA,8
+NH,NEW DURHAM,1
+NH,NEW HAMPTON,12
+NH,NEWBURY,3
+NH,NEWINGTON,3
+NH,NEWMARKET,2
+NH,NORTH CONWAY,554
+NH,NORTH HAMPTON,8
+NH,North Woodstock,48
+NH,NORTHFIELD,5
+NH,Northwood,29
+NH,ORFORD,26
+NH,OSSIPEE,1
+NH,Pelham,4
+NH,PIERMONT,56
+NH,PLYMOUTH,17
+NH,PORTSMOUTH,153
+NH,RAYMOND,1
+NH,RICHMOND,35
+NH,Rindge,9
+NH,RUMNEY,1
+NH,RYE,1
+NH,Salem,151
+NH,Sanbornton,28
+NH,SEABROOK,3
+NH,SHELBURNE,6
+NH,SOMERSWORTH,1
+NH,STRAFFORD,13
+NH,THORNTON,1
+NH,TILTON,4
+NH,Twin Mountain,19
+NH,WARREN,14
+NH,WATERVILLE VALLEY,66
+NH,Wentworth,12
+NH,WEST LEBANON,47
+NH,West Ossipee,1
+NH,WHITEFIELD,35
+NH,WILMOT,50
+NH,WINDSOR,34
+NH,WOLFEBORO,86
+NH,WOODSVILLE,9
+NJ,ABSECON,7
+NJ,Allendale,2
+NJ,ALPINE,2
+NJ,ANNANDALE,29
+NJ,ASBURY PARK,39
+NJ,ATLANTIC CITY,995
+NJ,AVALON,18
+NJ,BARNEGAT LIGHT,4
+NJ,BASKING RIDGE,5
+NJ,BAYONNE,10
+NJ,Beach Haven,199
+NJ,BEACHWOOD,2
+NJ,BELLEVILLE,3
+NJ,BELMAR,10
+NJ,BLACKWOOD,7
+NJ,BLAIRSTOWN,29
+NJ,BLOOMFIELD,2
+NJ,BLOOMINGDALE,1
+NJ,BRADLEY BEACH,4
+NJ,BRICK,2
+NJ,BRIGANTINE,2
+NJ,Browns Mills,9
+NJ,BUDD LAKE,25
+NJ,CALDWELL,6
+NJ,CAPE MAY,609
+NJ,CAPE MAY CH,20
+NJ,CAPE MAY COURT HOUSE,103
+NJ,CAPE MAY POINT,1
+NJ,Cedar Grove,2
+NJ,CEDAR KNOLLS,1
+NJ,CHERRY HILL,11
+NJ,CLEMENTON,11
+NJ,CLIFFSIDE PARK,2
+NJ,CLIFTON,54
+NJ,EAST BRUNSWICK,2
+NJ,East Hanover,1
+NJ,EAST ORANGE,1
+NJ,East Windsor,2
+NJ,EASTAMPTON,8
+NJ,Eatontown,1
+NJ,EDISON,9
+NJ,EGG HARBOR CITY,1
+NJ,EGG HARBOR CY,1
+NJ,EGG HARBOR TOWNSHIP,2
+NJ,ELIZABETH,3
+NJ,ELMER,3
+NJ,ELMWOOD PARK,21
+NJ,ENGLEWOOD,2
+NJ,EVESHAM,2
+NJ,EWING,11
+NJ,FAIRFIELD,5
+NJ,FAIRVIEW,1
+NJ,FLANDERS,17
+NJ,FRANKLIN,2
+NJ,Franklin Lakes,1
+NJ,GARFIELD,2
+NJ,GLEN RIDGE,1
+NJ,GREAT MEADOWS,21
+NJ,HACKENSACK,22
+NJ,HACKETTSTOWN,2
+NJ,HAMBURG,1
+NJ,HARDWICK,6
+NJ,HARVEY CEDARS,21
+NJ,HASBROUCK HEIGHTS,1
+NJ,HASKELL,9
+NJ,HILLSIDE,1
+NJ,HOBOKEN,7
+NJ,HOPE,37
+NJ,HOWELL,5
+NJ,JACKSON,313
+NJ,Jackson Township,1
+NJ,JERSEY CITY,135
+NJ,JOHNSONBURG,9
+NJ,KEANSBURG,27
+NJ,KEARNY,4
+NJ,LAVALLETTE,5
+NJ,LAWRENCE TOWNSHIP,8
+NJ,LIBERTY CORNER,2
+NJ,Linden,2
+NJ,LINWOOD,1
+NJ,LODI,1
+NJ,LONG BCH TWP,16
+NJ,LONG BEACH,22
+NJ,Long Beach Island,1
+NJ,LONG BEACH TOWNSHIP,17
+NJ,Long Branch,70
+NJ,LUMBERTON,10
+NJ,MANAHAWKIN,2
+NJ,MANASQUAN,2
+NJ,MANTUA,4
+NJ,Maple Shade,22
+NJ,MARLTON,24
+NJ,MEDFORD,47
+NJ,MERCHANTVILLE,1
+NJ,MIDDLETOWN,1
+NJ,MIDDLEVILLE,10
+NJ,MILLSTONE TOWNSHIP,2
+NJ,MONMOUTH JUNCTION,11
+NJ,MONTAGUE,6
+NJ,MONTCLAIR,2
+NJ,MORRIS PLAINS,19
+NJ,MORRISTOWN,7
+NJ,N CAPE MAY,1
+NJ,N WILDWOOD,17
+NJ,New Brunswick,4
+NJ,NEW EGYPT,19
+NJ,NEW MILFORD,1
+NJ,NEWARK,4
+NJ,NEWTON,15
+NJ,Normandy Beach,1
+NJ,NORTH BERGEN,7
+NJ,North Cape May,22
+NJ,NORTH WILDWOOD,138
+NJ,OAKHURST,15
+NJ,OCEAN CITY,661
+NJ,OCEAN GROVE,9
+NJ,OCEAN VIEW,14
+NJ,PARK RIDGE,1
+NJ,PASSAIC,5
+NJ,PATERSON,11
+NJ,PENNSAUKEN,1
+NJ,PENNSVILLE,2
+NJ,Perth Amboy,2
+NJ,PITTSTOWN,15
+NJ,PLAINSBORO,10
+NJ,PLEASANTVILLE,5
+NJ,POINT PLEASANT BEACH,266
+NJ,POMPTON LAKES,6
+NJ,PORT MURRAY,4
+NJ,PT PLEAS BCH,109
+NJ,PT PLEASANT,1
+NJ,RIO GRANDE,59
+NJ,SANDYSTON,4
+NJ,SEA ISLE CITY,62
+NJ,Seaside Heights,376
+NJ,SEASIDE HGTS,129
+NJ,SEASIDE PARK,45
+NJ,Ship Bottom,59
+NJ,SOMERS POINT,18
+NJ,SOMERSET,29
+NJ,SOUTH ORANGE,7
+NJ,SPRING LAKE,8
+NJ,STAFFORD TOWNSHIP,4
+NJ,STAFFORD TWP,10
+NJ,STONE HARBOR,19
+NJ,SURF CITY,4
+NJ,TEANECK,1
+NJ,TOMS RIVER,21
+NJ,TURNERSVILLE,1
+NJ,UNION CITY,5
+NJ,VENTNOR CITY,19
+NJ,VERNON,167
+NJ,VERONA,1
+NJ,VILLAS,43
+NJ,WALLINGTON,1
+NJ,WARREN,4
+NJ,WAYNE,18
+NJ,WEEHAWKEN,9
+NJ,WEST CAPE MAY,34
+NJ,WEST DEPTFORD,6
+NJ,West Long Branch,2
+NJ,West Milford,23
+NJ,WEST NEW YORK,2
+NJ,WEST ORANGE,17
+NJ,WEST WILDWOOD,3
+NJ,WILDWOOD,3347
+NJ,Wildwood Crest,268
+NJ,WILDWOOD CRST,47
+NJ,WILLIAMSTOWN,5
+NM,ALBUQUERQUE,3
+NM,ANGEL FIRE,153
+NM,ARROYO SECO,1
+NM,CLOVIS,2
+NM,Farmington,3
+NM,GALLUP,3
+NM,GLORIETA,241
+NM,HOBBS,1
+NM,JEMEZ SPRINGS,2
+NM,LAS CRUCES,3
+NM,LAS VEGAS,12
+NM,OJO CALIENTE,4
+NM,PECOS,1
+NM,PORTALES,2
+NM,Raton,15
+NM,Red River,200
+NM,RIO RANCHO,4
+NM,ROSWELL,3
+NM,Ruidoso,48
+NM,Ruidoso Downs,20
+NM,SANTA ANA PUEBLO,5
+NM,Santa Fe,13
+NM,TAOS,87
+NM,TAOS SKI VALLEY,10
+NM,Valdez,15
+NV,BATTLE MOUNTAIN,1
+NV,CARSON CITY,2
+NV,CRYSTAL BAY,23
+NV,Glenbrook,5
+NV,INCLINE VILLAGE,229
+NV,INCLINE VLG,3
+NV,JEAN,5
+NV,LAS VEGAS,110
+NV,LAUGHLIN,275
+NV,Mesquite,14
+NV,MINDEN,13
+NV,PRIMM,5
+NV,RENO,217
+NV,SPARKS,76
+NV,Stateline,28
+NV,Sun Valley,4
+NV,Tonopah,10
+NV,WINNEMUCCA,1
+NV,ZEPHYR COVE,3
+NY,AIRMONT,1
+NY,ALBANY,1
+NY,ALEX BAY,18
+NY,ALEXANDRIA BAY,18
+NY,AMAGANSETT,15
+NY,AMENIA,4
+NY,AMHERST,11
+NY,ANCRAMDALE,22
+NY,ANDES,12
+NY,Aquebogue,1
+NY,ASTORIA,39
+NY,ATLANTIC BCH,36
+NY,ATLANTIC BEACH,75
+NY,AUBURN,7
+NY,AURORA,13
+NY,BABYLON,11
+NY,BALLSTON SPA,1
+NY,BARKER,2
+NY,BARRYVILLE,37
+NY,Bay Shore,21
+NY,BEAR MOUNTAIN,20
+NY,BELLEROSE,1
+NY,BEMUS POINT,10
+NY,Binghamton,1
+NY,BLAUVELT,5
+NY,BLOOMINGBURG,53
+NY,Blue Mountain Lake,43
+NY,BLUE MTN LAKE,21
+NY,Bohemia,20
+NY,BOLTON LANDING,231
+NY,BOLTON LNDG,25
+NY,BOONVILLE,2
+NY,BRANT LAKE,96
+NY,BREEZY POINT,1
+NY,BRIARCLIFF,7
+NY,BRIARCLIFF MANOR,6
+NY,Bridgehampton,71
+NY,Brightwaters,1
+NY,BRONX,43
+NY,BRONXVILLE,1
+NY,BROOKLYN,1031
+NY,BROOKLYN HEIGHTS,2
+NY,Buffalo,19
+NY,Burlingham,13
+NY,CALLICOON,105
+NY,Callicoon Center,6
+NY,Calverton,18
+NY,CAMBRIA HEIGHTS,1
+NY,Canandaigua,47
+NY,CARMEL,19
+NY,CATSKILL,2
+NY,CENTER MORICHES,9
+NY,CENTERPORT,5
+NY,CENTRAL ISLIP,6
+NY,CENTRAL VALLEY,51
+NY,CHAUTAUQUA,30
+NY,CHESTERTOWN,11
+NY,CLARYVILLE,34
+NY,CLAYTON,3
+NY,Clifton Park,7
+NY,COLD SPRING,50
+NY,COOPERSTOWN,102
+NY,COPAKE,170
+NY,CORFU,237
+NY,CORONA,2
+NY,CTR MORICHES,1
+NY,CUTCHOGUE,21
+NY,Darien Center,136
+NY,DEWITTVILLE,1
+NY,Diamond Point,96
+NY,DOUGLASTON,2
+NY,EAGLE BAY,25
+NY,EARLTON,26
+NY,EAST DURHAM,7
+NY,EAST ELMHURST,23
+NY,EAST HAMPTON,106
+NY,East Islip,1
+NY,East Jewett,13
+NY,EAST MARION,16
+NY,EAST PATCHOGUE,1
+NY,EAST QUOGUE,1
+NY,EAST SYRACUSE,12
+NY,EAST WINDHAM,2
+NY,Elizaville,56
+NY,ELLENVILLE,38
+NY,ELMHURST,43
+NY,FALLSBURG,12
+NY,Far Rockaway,10
+NY,FERNDALE,73
+NY,FIRE ISLAND PINES,5
+NY,FISHERS ISLAND,38
+NY,FISHERS ISLE,11
+NY,FISHKILL,32
+NY,FLEISCHMANNS,42
+NY,FLORAL PARK,3
+NY,FLUSHING,63
+NY,FLY CREEK,5
+NY,FOREST HILLS,1
+NY,FORESTBURGH,4
+NY,Fort Ann,25
+NY,Fort Edward,1
+NY,FORT SALONGA,1
+NY,GAINESVILLE,2
+NY,Gansevoort,2
+NY,GARDEN CITY,1
+NY,GARDINER,11
+NY,GENEVA,4
+NY,GILBOA,32
+NY,GLEN COVE,9
+NY,GLEN SPEY,95
+NY,GLENDALE,3
+NY,GLENS FALLS,21
+NY,GRAND ISLAND,1
+NY,GREAT NECK,1
+NY,Greenfield Park,61
+NY,Greenport,108
+NY,GREENVILLE,6
+NY,GREENWOOD LAKE,3
+NY,GUILFORD,6
+NY,HALESITE,6
+NY,HAMPTON BAYS,69
+NY,HANCOCK,167
+NY,HAPMTON BAYS,1
+NY,Haverstraw,1
+NY,HEMPSTEAD,1
+NY,Henderson,5
+NY,HENRIETTA,3
+NY,High Falls,3
+NY,HIGHMOUNT,4
+NY,Holbrook,1
+NY,HOLLAND,5
+NY,Holmes,6
+NY,HOPEWELL JCT,9
+NY,HOPEWELL JUNCTION,64
+NY,HUDSON,9
+NY,HUGUENOT,7
+NY,HUNTER,89
+NY,HUNTINGTON,9
+NY,INDIAN LAKE,5
+NY,Inlet,25
+NY,INWOOD,8
+NY,Island Park,4
+NY,ITHACA,1
+NY,JACKSON HEIGHTS,6
+NY,Jamaica,17
+NY,JAMESTOWN,2
+NY,JERICHO,3
+NY,JOHNSBURG,4
+NY,KATTSKILL BAY,44
+NY,KEENE,4
+NY,KEENE VALLEY,21
+NY,KEESEVILLE,4
+NY,Kerhonkson,16
+NY,KINGSTON,11
+NY,KISMET,5
+NY,Lake George,989
+NY,LAKE LUZERNE,6
+NY,Lake Placid,785
+NY,LAKEWOOD,1
+NY,LARCHMONT,22
+NY,LATHAM,5
+NY,LAUREL,10
+NY,LIBERTY,10
+NY,LITTLE NECK,1
+NY,LIVERPOOL,5
+NY,LIVONIA,13
+NY,LOCH SHELDRAKE,27
+NY,LOCUST VALLEY,44
+NY,LONG BEACH,5
+NY,LONG IS CITY,5
+NY,LONG ISLAND CITY,8
+NY,LONG LAKE,70
+NY,LYNBROOK,13
+NY,LYON MOUNTAIN,13
+NY,MAHOPAC,2
+NY,MAMARONECK,37
+NY,MANHASSET,11
+NY,MASPETH,3
+NY,MASSAPEQUA PARK,1
+NY,MASTIC BEACH,4
+NY,Mayville,5
+NY,MERRILL,10
+NY,MIDDLE ISLAND,2
+NY,MIDDLE VILLAGE,1
+NY,MIDDLE VLG,1
+NY,MIDDLETOWN,15
+NY,Milford,29
+NY,MILTON,1
+NY,Minerva,32
+NY,MONROE,16
+NY,MONTAUK,332
+NY,MONTICELLO,154
+NY,MOUNT TREMPER,1
+NY,MOUNT VERNON,1
+NY,Napanoch,12
+NY,NAPLES,2
+NY,NASSAU,35
+NY,NEW HYDE PARK,1
+NY,NEW PALTZ,114
+NY,NEW ROCHELLE,4
+NY,NEW SUFFOLK,5
+NY,NEW YORK,385
+NY,NIAGARA FALLS,503
+NY,NORTH CREEK,2
+NY,North Hudson,5
+NY,North Java,31
+NY,NORTH RIVER,7
+NY,NORTH SYRACUSE,1
+NY,NORTHPORT,10
+NY,NORWICH,1
+NY,NYACK,17
+NY,OCEAN BEACH,92
+NY,OLD FORGE,284
+NY,OLD WESTBURY,10
+NY,ONEIDA,2
+NY,OSWEGO,3
+NY,OYSTER BAY,13
+NY,OZONE PARK,5
+NY,PARADOX,29
+NY,PARKSVILLE,91
+NY,PATTERSON,12
+NY,Pelham,1
+NY,PENN YAN,48
+NY,PINE HILL,1
+NY,PLANDOME,3
+NY,POINT LOOKOUT,1
+NY,PORT JEFF STA,1
+NY,PORT JEFFERSON,1
+NY,Port Jefferson Station,15
+NY,PURCHASE,31
+NY,PUTNAM STATION,22
+NY,PUTNAM VALLEY,63
+NY,Queens,3
+NY,Queens Village,5
+NY,QUEENSBURY,361
+NY,Quogue,10
+NY,RAQUETTE LAKE,89
+NY,RAY BROOK,15
+NY,REGO PARK,2
+NY,REMSENBURG,2
+NY,RHINEBECK,38
+NY,RICHMOND HILL,1
+NY,RIDGEWOOD,12
+NY,RIVERHEAD,52
+NY,ROCHESTER,4
+NY,ROCK HILL,44
+NY,ROCKAWAY PARK,1
+NY,Rocky Point,12
+NY,ROME,1
+NY,RONKONKOMA,1
+NY,ROSCOE,56
+NY,ROSEDALE,11
+NY,ROSLYN,3
+NY,ROUND TOP,6
+NY,RYE,17
+NY,SAG HARBOR,113
+NY,SAGAPONACK,20
+NY,Saint Albans,4
+NY,SAINT HUBERTS,1
+NY,Salem,1
+NY,Saranac Lake,37
+NY,SARATOGA SPGS,2
+NY,Saratoga Springs,24
+NY,SAUGERTIES,10
+NY,Sayville,1
+NY,SCARSDALE,1
+NY,SCHENECTADY,3
+NY,Schroon Lake,87
+NY,SELDEN,1
+NY,SHANDAKEN,80
+NY,SHELTER IS,4
+NY,SHELTER IS HT,30
+NY,Shelter Island,74
+NY,Shelter Island Heights,100
+NY,Shirley,26
+NY,Silver Bay,34
+NY,Sound Beach,6
+NY,SOUTH FALLSBURG,55
+NY,South Ozone Park,1
+NY,SOUTHAMPTON,249
+NY,Southfields,2
+NY,SOUTHOLD,37
+NY,SPECULATOR,34
+NY,SPENCER,6
+NY,Springfield Gardens,3
+NY,ST ALBANS,1
+NY,STAMFORD,41
+NY,Staten Island,2
+NY,STONY CREEK,4
+NY,STONY POINT,15
+NY,SUNNYSIDE,8
+NY,SWAN LAKE,141
+NY,TABERG,14
+NY,TANNERSVILLE,42
+NY,Thendara,12
+NY,Ticonderoga,2
+NY,Tupper Lake,15
+NY,Uniondale,2
+NY,VALHALLA,1
+NY,Valley Stream,2
+NY,VERBANK,31
+NY,VERONA,66
+NY,WALDEN,11
+NY,WARRENSBURG,106
+NY,Warwick,7
+NY,WATER MILL,11
+NY,WATERTOWN,6
+NY,Wellesley Island,4
+NY,WESTHAMPTON,7
+NY,Westhampton Beach,25
+NY,WESTPORT,6
+NY,WHITEHALL,1
+NY,WHITESBORO,2
+NY,WILLSBORO,8
+NY,Wilmington,8
+NY,WINDHAM,61
+NY,WINGDALE,77
+NY,WOODBOURNE,59
+NY,WOODGATE,6
+NY,WOODSIDE,31
+NY,WURTSBORO,44
+NY,Yonkers,22
+OH,Akron,5
+OH,ASHTABULA,2
+OH,BEACHWOOD,58
+OH,BELLEFONTAINE,2
+OH,Bellevue,4
+OH,BROOKLYN,1
+OH,BROOKVILLE,3
+OH,Cambridge,6
+OH,CANFIELD,1
+OH,CANTON,3
+OH,CARROLLTON,6
+OH,CHARDON,33
+OH,Cincinnati,42
+OH,CLEVELAND,17
+OH,COLLEGE CORNER,8
+OH,COLUMBUS,25
+OH,COSHOCTON,1
+OH,Covington,2
+OH,CUYAHOGA FALLS,15
+OH,DAYTON,3
+OH,DEFIANCE,1
+OH,DUNDEE,1
+OH,ELYRIA,8
+OH,Fairlawn,3
+OH,FINDLAY,6
+OH,FRANKFORT,2
+OH,FREMONT,4
+OH,GENEVA,75
+OH,GOSHEN,3
+OH,HILLIARD,1
+OH,HURON,2
+OH,INDEPENDENCE,38
+OH,KELLEYS IS,9
+OH,KELLEYS ISLAND,41
+OH,Kelley'S Island,1
+OH,Kent,2
+OH,KIMBOLTON,9
+OH,KINGS ISLAND,1
+OH,Kings Mills,74
+OH,LAKESIDE,18
+OH,Lakeside Marblehead,39
+OH,LEBANON,3
+OH,LEETONIA,1
+OH,LIMA,2
+OH,LKSID MARBLHD,13
+OH,LOGAN,3
+OH,LOVELAND,11
+OH,LUCASVILLE,5
+OH,MADISON,3
+OH,MAINEVILLE,4
+OH,MANSFIELD,2
+OH,Marblehead,18
+OH,MASON,318
+OH,MIDDLE BASS,20
+OH,MIDDLETOWN,1
+OH,MILAN,19
+OH,MILLERSBURG,2
+OH,MORROW,6
+OH,MOUNT STERLING,6
+OH,MT STERLING,6
+OH,Mt. Sterling,2
+OH,N LAWRENCE,6
+OH,NEW CONCORD,2
+OH,NEW LEXINGTON,1
+OH,NEWARK,3
+OH,NEWBURY,8
+OH,NORTH BLOOMFIELD,1
+OH,NORTH LAWRENCE,4
+OH,NORTH OLMSTED,1
+OH,OREGON,24
+OH,OREGONIA,22
+OH,Orient,1
+OH,OTTAWA HILLS,6
+OH,PARMA,2
+OH,PLAIN CITY,3
+OH,PORT CLINTON,221
+OH,PUT IN BAY,671
+OH,Put-In-Bay,65
+OH,SAINT LOUISVILLE,9
+OH,SANDUSKY,4274
+OH,SHAKER HEIGHTS,20
+OH,SHARONVILLE,13
+OH,SIDNEY,3
+OH,SPRINGBORO,1
+OH,SPRINGDALE,2
+OH,SPRINGFIELD,4
+OH,STRONGSVILLE,6
+OH,Tipp City,2
+OH,TOLEDO,14
+OH,URBANCREST,3
+OH,VERMILION,10
+OH,Vickery,2
+OH,WARRENSVILLE HEIGHTS,1
+OH,WAYNESVILLE,5
+OH,WESTERVILLE,1
+OH,Wilmington,12
+OH,WOOSTER,2
+OK,BROKEN ARROW,7
+OK,Del City,41
+OK,DUNCAN,2
+OK,Edmond,4
+OK,ENID,1
+OK,GORE,2
+OK,GUTHRIE,1
+OK,GUYMON,1
+OK,MOORE,8
+OK,Oklahoma City,13
+OK,Prague,2
+OK,PRYOR,1
+OK,SKIATOOK,3
+OK,VINITA,1
+OK,WILBURTON,2
+OK,WILSON,2
+OK,Woodward,1
+OK,WYNNEWOOD,1
+OR,Agness,9
+OR,ALBANY,4
+OR,ASTORIA,28
+OR,BEAVERTON,2
+OR,Bend,80
+OR,BROOKINGS,10
+OR,CANNON BEACH,23
+OR,CENTRAL POINT,1
+OR,COOS BAY,5
+OR,CORVALLIS,3
+OR,CRATER LAKE,37
+OR,EUGENE,3
+OR,FLORENCE,7
+OR,GLENEDEN BEACH,16
+OR,Gold Beach,17
+OR,Government Camp,47
+OR,GOVERNMENT CP,34
+OR,GRANTS PASS,5
+OR,HOOD RIVER,31
+OR,KLAMATH FALLS,2
+OR,LA GRANDE,3
+OR,LINCOLN CITY,5
+OR,Madras,1
+OR,MCMINNVILLE,2
+OR,MEDFORD,12
+OR,MOLALLA,2
+OR,MOUNT HOOD PARKDALE,1
+OR,Otis,22
+OR,PACIFIC CITY,41
+OR,Portland,12
+OR,Powell Butte,8
+OR,Prospect,6
+OR,RAINIER,2
+OR,REDMOND,12
+OR,Rockaway Beach,1
+OR,ROSEBURG,5
+OR,Salem,4
+OR,Seaside,102
+OR,SISTERS,24
+OR,SPRINGFIELD,6
+OR,Sunriver,269
+OR,THE DALLES,2
+OR,TIGARD,1
+OR,WALLOWA,1
+OR,Wedderburn,11
+OR,WELCHES,33
+PA,ALBURTIS,1
+PA,Aliquippa,1
+PA,ALLENTOWN,416
+PA,Ambler,1
+PA,BALA CYNWYD,14
+PA,BARTONSVILLE,48
+PA,Beach Lake,167
+PA,BENSALEM,26
+PA,BETHANY,1
+PA,BETHLEHEM,5
+PA,Bloomsburg,90
+PA,BOLIVAR,3
+PA,Boothwyn,2
+PA,BRACKNEY,22
+PA,CANADENSIS,159
+PA,CHALFONT,4
+PA,CHAMPION,34
+PA,Claysburg,13
+PA,CLIFFORD,12
+PA,COLLEGEVILLE,1
+PA,Cornwall,1
+PA,CROYDON,5
+PA,DELMONT,1
+PA,DINGMANS FERRY,16
+PA,Downingtown,19
+PA,Drexel Hill,1
+PA,E STROUDSBURG,10
+PA,EAST STROUDSBURG,92
+PA,EFFORT,6
+PA,Elizabethtown,651
+PA,Enola,24
+PA,EQUINUNK,248
+PA,ERIE,16
+PA,EXPORT,3
+PA,Farmington,47
+PA,FOMBELL,6
+PA,FORT HILL,6
+PA,GAP,1
+PA,GETTYSBURG,30
+PA,Gilbertsville,3
+PA,GREELEY,162
+PA,GREEN LANE,34
+PA,GREENTOWN,3
+PA,HALIFAX,1
+PA,Harrisburg,203
+PA,HARRISVILLE,8
+PA,HATBORO,4
+PA,HAVERTOWN,2
+PA,HAWLEY,87
+PA,Henryville,66
+PA,Hershey,37
+PA,HONESDALE,258
+PA,Hopwood,2
+PA,HORSHAM,14
+PA,Hummelstown,1
+PA,JEFFERSONVILLE,8
+PA,KEMPTON,1
+PA,KENNETT SQUARE,1
+PA,KING OF PRUSSIA,8
+PA,KINTNERSVILLE,36
+PA,KUNKLETOWN,42
+PA,LACKAWAXEN,16
+PA,LAFAYETTE HILL,4
+PA,LAKE COMO,93
+PA,LAKEWOOD,273
+PA,LANCASTER,13
+PA,LANGHORNE,29
+PA,LEHIGHTON,1
+PA,LEWISBERRY,11
+PA,Long Pond,180
+PA,"Long Pond,",2
+PA,MACUNGIE,9
+PA,MALVERN,8
+PA,MEADOWBROOK,1
+PA,MERCERSBURG,25
+PA,MIDDLETOWN,62
+PA,Milford,136
+PA,MILL RUN,33
+PA,MORRISVILLE,15
+PA,MOUNT UNION,1
+PA,N SPRINGFIELD,1
+PA,NARVON,5
+PA,NEWTOWN SQUARE,3
+PA,NORRISTOWN,16
+PA,NORTH SPRINGFIELD,2
+PA,NORTH WALES,9
+PA,OHIOPYLE,4
+PA,OTTSVILLE,1
+PA,OXFORD,68
+PA,Philadelphia,46
+PA,PHOENIXVILLE,1
+PA,PITTSBURGH,83
+PA,POCONO MANOR,597
+PA,"Pocono Manor,",3
+PA,POCONO MANOR???,1
+PA,Pocono Summit,29
+PA,POYNTELLE,119
+PA,PRESTON PARK,146
+PA,QUAKERTOWN,4
+PA,QUARRYVILLE,15
+PA,READING,4
+PA,REINHOLDS,20
+PA,ROCKWOOD,8
+PA,SCHUYLKILL HAVEN,3
+PA,SCHWENKSVILLE,19
+PA,SHARPSBURG,1
+PA,SKYTOP,30
+PA,SOUDERTON,1
+PA,SOUTH STERLING,14
+PA,STARLIGHT,76
+PA,STARRUCCA,85
+PA,STATE COLLEGE,1
+PA,Steelton,1
+PA,STOYSTOWN,1
+PA,STROUDSBURG,190
+PA,SUMMERDALE,113
+PA,SUSQUEHANNA,1
+PA,SWISSVALE,1
+PA,TAFTON,2
+PA,TANNERSVILLE,10
+PA,THOMPSON,137
+PA,TIPTON,1
+PA,TROUT RUN,1
+PA,TYLER HILL,54
+PA,Tyrone,22
+PA,UPPER CHICHESTER,19
+PA,WARMINSTER,8
+PA,waynesboro,59
+PA,WEST CHESTER,2
+PA,WEST MIFFLIN,83
+PA,WEXFORD,12
+PA,WHITE HAVEN,6
+PA,WILLOW GROVE,8
+PA,Woodward,26
+PA,WYALUSING,9
+PA,YORK,4
+RI,BARRINGTON,1
+RI,BLOCK ISLAND,426
+RI,BRISTOL,8
+RI,EAST GREENWICH,2
+RI,JOHNSTON,2
+RI,KINGSTON,39
+RI,MIDDLETOWN,110
+RI,Narragansett,164
+RI,NEW SHOREHAM,120
+RI,NEWPORT,795
+RI,NORTH SCITUATE,4
+RI,PORTSMOUTH,4
+RI,PROVIDENCE,31
+RI,SAUNDERSTOWN,4
+RI,South Kingstown,2
+RI,WAKEFIELD,31
+RI,Warwick,4
+RI,WESTERLY,159
+SC,ATLANTIC BCH,1
+SC,AWENDAW,3
+SC,BLUFFTON,106
+SC,CHARLESTON,62
+SC,CLEVELAND,14
+SC,Conway,55
+SC,EDISTO ISLAND,15
+SC,FLORENCE,1
+SC,Fort Mill,45
+SC,GREENVILLE,5
+SC,HILTON HEAD,24
+SC,HILTON HEAD ISLAND,223
+SC,ISLE OF PALMS,1
+SC,JOHNS ISLAND,133
+SC,KIAWAH ISLAND,4
+SC,LITTLE RIVER,11
+SC,LORIS,1
+SC,MOUNT PLEASANT,76
+SC,MT PLEASANT,22
+SC,MURRELLS INLET,35
+SC,MYRTLE BEACH,3784
+SC,N MYRTLE BCH,283
+SC,NORTH CHARLESTON,6
+SC,North Myrtle Beach,608
+SC,OKATIE,18
+SC,Orangeburg,1
+SC,Pawleys Island,6
+SC,Ridgeland,1
+SC,Santee,1
+SC,SEABROOK ISLAND,2
+SC,SUMTER,1
+SC,SURFSIDE BCH,5
+SC,SURFSIDE BEACH,68
+SC,WEDGEFIELD,1
+SD,ABERDEEN,1
+SD,Box Elder,4
+SD,BRITTON,1
+SD,CHAMBERLAIN,1
+SD,CUSTER,200
+SD,DEADWOOD,254
+SD,DOLTON,1
+SD,Fort Pierre,5
+SD,Ft Pierre,1
+SD,Hill City,109
+SD,HOT SPRINGS,19
+SD,HURON,1
+SD,Interior,3
+SD,Kadoka,15
+SD,KEYSTONE,525
+SD,Lead,8
+SD,MILLER,10
+SD,MITCHELL,1
+SD,MURDO,8
+SD,Philip,7
+SD,Pierre,33
+SD,RAPID CITY,371
+SD,SIOUX FALLS,20
+SD,Spearfish,31
+SD,STURGIS,6
+SD,SUMMERSET,4
+SD,WALL,179
+SD,WATERTOWN,2
+SD,WINNER,1
+TN,,1
+TN,BRENTWOOD,8
+TN,CHATTANOOGA,4
+TN,CLARKSVILLE,8
+TN,CROSSVILLE,10
+TN,DANDRIDGE,2
+TN,FARRAGUT,2
+TN,FRANKLIN,38
+TN,GATLINBURG,1097
+TN,HARTFORD,1
+TN,HENDERSONVILLE,1
+TN,KNOXVILLE,6
+TN,KODAK,6
+TN,LA FOLLETTE,3
+TN,LEBANON,3
+TN,MADISON,35
+TN,MEMPHIS,2
+TN,MOUNT JULIET,2
+TN,Mt. Juliet,5
+TN,NASHVILLE,122
+TN,OLD FORT,1
+TN,PIGEON,1
+TN,Pigeon Forge,2277
+TN,ROCKWOOD,9
+TN,Sevierville,1015
+TN,TOWNSEND,4
+TX,ABILENE,3
+TX,ALBANY,1
+TX,ALPINE,14
+TX,AMARILLO,8
+TX,ANGLETON,4
+TX,Aransas Pass,1
+TX,ARLINGTON,297
+TX,ATHENS,8
+TX,AUSTIN,47
+TX,BANDERA,82
+TX,BAY CITY,2
+TX,BAYTOWN,1
+TX,BEVIL OAKS,1
+TX,Big Bend National Park,1
+TX,BRECKENRIDGE,2
+TX,BRUCEVILLE,16
+TX,BRYAN,3
+TX,BUDA,6
+TX,BULVERDE,1
+TX,Burleson,53
+TX,BURNET,1
+TX,BURTON,3
+TX,CEDAR CREEK,15
+TX,Cedar Park,37
+TX,CENTER POINT,8
+TX,CHANDLER,1
+TX,CLEBURNE,3
+TX,COLDSPRING,14
+TX,COMFORT,12
+TX,CORINTH,4
+TX,CORPUS CHRISTI,121
+TX,CYPRESS,7
+TX,DALLAS,3
+TX,Decatur,3
+TX,DEL RIO,2
+TX,DENISON,5
+TX,FLORESVILLE,2
+TX,FORT STOCKTON,12
+TX,Fort Worth,10
+TX,FRIENDSWOOD,3
+TX,FRISCO,3
+TX,GALVESTON,1039
+TX,GRAFORD,20
+TX,GRAPEVINE,61
+TX,GREENVILLE,1
+TX,HALE CENTER,3
+TX,HARLINGEN,1
+TX,HEBBRONVILLE,2
+TX,HORSESHOE BAY,6
+TX,HOUSTON,89
+TX,HUNT,152
+TX,HUNTSVILLE,5
+TX,HUTCHINS,2
+TX,INGLESIDE,1
+TX,INGRAM,15
+TX,IRVING,1
+TX,JACKSONVILLE,2
+TX,Katy,10
+TX,KEMAH,89
+TX,KERRVILLE,24
+TX,KILLEEN,6
+TX,KINGSVILLE,1
+TX,KLEIN,3
+TX,LA MARQUE,1
+TX,LAKE JACKSON,2
+TX,LEAGUE CITY,2
+TX,Leander,8
+TX,LEXINGTON,1
+TX,LITTLE ELM,1
+TX,LIVINGSTON,2
+TX,LONGVIEW,2
+TX,Lost Pines,11
+TX,LUBBOCK,5
+TX,LUFKIN,2
+TX,MANVEL,1
+TX,MARBLE FALLS,66
+TX,MCKINNEY,3
+TX,MERIDIAN,3
+TX,Mesquite,2
+TX,MIDLAND,5
+TX,Montgomery,82
+TX,MOUNT PLEASANT,2
+TX,NAVASOTA,1
+TX,NEMO,5
+TX,NEW BRAUNFELS,15
+TX,ODESSA,4
+TX,PALESTINE,10
+TX,PARIS,1
+TX,Perrin,5
+TX,Pflugerville,11
+TX,Plano,1
+TX,PLEASANTON,2
+TX,PORT ARANSAS,87
+TX,PORT BOLIVAR,27
+TX,POTTSBORO,2
+TX,ROCKPORT,1
+TX,ROCKSPRINGS,29
+TX,ROSENBERG,5
+TX,ROUND ROCK,515
+TX,ROWLETT,1
+TX,SAGINAW,1
+TX,SAN ANGELO,2
+TX,SAN ANTONIO,206
+TX,SAN MARCOS,1
+TX,SHINER,1
+TX,SMITHVILLE,3
+TX,South Padre Island,4
+TX,SPRING,2
+TX,SUGAR LAND,4
+TX,TEMPLE,2
+TX,THE WOODLANDS,3
+TX,TRINITY,44
+TX,UTOPIA,4
+TX,UVALDE,1
+TX,VAN HORN,24
+TX,VICTORIA,3
+TX,WACO,7
+TX,WAXAHACHIE,32
+TX,WEATHERFORD,1
+TX,WHITE SETTLEMENT,2
+TX,WICHITA FALLS,2
+TX,WIMBERLEY,2
+TX,WINNSBORO,1
+TX,WOLFE CITY,2
+TX,WYLIE,3
+UT,ALTA,33
+UT,AMERICAN FORK,27
+UT,BEAVER,19
+UT,Bryce,69
+UT,BRYCE CANYON CITY,68
+UT,Bullfrog,80
+UT,CANNONVILLE,6
+UT,CEDAR CITY,7
+UT,CENTERVILLE,6
+UT,Clearfield,1
+UT,COALVILLE,2
+UT,COTTONWOOD HEIGHTS,42
+UT,DEER VALLEY,1
+UT,Draper,7
+UT,DUTCH JOHN,52
+UT,ESCALANTE,1
+UT,Farmington,2
+UT,GARDEN CITY,89
+UT,GRANTSVILLE,1
+UT,Green River,2
+UT,Hanksville,25
+UT,HARRISVILLE,1
+UT,HEBER CITY,33
+UT,HELPER,2
+UT,HURRICANE,9
+UT,HYDE PARK,2
+UT,IVINS,95
+UT,Kamas,14
+UT,KANAB,9
+UT,KAYSVILLE,4
+UT,Lake Powell,16
+UT,Layton,335
+UT,Lehi,8
+UT,LOGAN,10
+UT,MAGNA,6
+UT,MIDVALE,23
+UT,MIDWAY,2
+UT,Millcreek,6
+UT,MOAB,46
+UT,Murray,11
+UT,NAPLES,2
+UT,NORTH OGDEN,3
+UT,NORTH SALT LAKE,3
+UT,Ogden,278
+UT,Orem,22
+UT,PANGUITCH,5
+UT,PARAGONAH,1
+UT,PARK CITY,1613
+UT,Parowan,25
+UT,PLEASANT VIEW,1
+UT,Provo,29
+UT,Riverton,8
+UT,SAINT GEORGE,3
+UT,SALT LAKE CITY,98
+UT,SALT LAKE CTY,7
+UT,Sandy,105
+UT,Santa Clara,1
+UT,Saratoga Springs,1
+UT,SNOWBIRD,8
+UT,SNYDERVILLE,68
+UT,South Salt Lake,12
+UT,SPANISH FORK,3
+UT,Taylorsville,9
+UT,Torrey,9
+UT,VERNAL,2
+UT,Vineyard,1
+UT,Virgin,1
+UT,WEST HAVEN,1
+UT,West Jordan,18
+UT,West Valley City,7
+VA,ALDIE,2
+VA,ALEXANDRIA,735
+VA,Ampthill,5
+VA,ANNANDALE,33
+VA,ARLINGTON,395
+VA,Ashburn,172
+VA,AYLETT,2
+VA,BAILEYS CROSSROADS,1
+VA,Basye,28
+VA,Bedford,14
+VA,BRAMBLETON,1
+VA,BROADLANDS,29
+VA,CALLAWAY,1
+VA,CAPE CHARLES,23
+VA,CARROLLTON,9
+VA,CENTREVILLE,74
+VA,CHANTILLY,18
+VA,CHARLOTTESVILLE,50
+VA,CHARLOTTESVLE,1
+VA,CHESAPEAKE,66
+VA,CHESTER,20
+VA,CHESTERFIELD,6
+VA,CHINCOTEAGUE,85
+VA,Chincoteague Island,26
+VA,CULPEPER,2
+VA,DOSWELL,606
+VA,DULLES,19
+VA,DUMFRIES,30
+VA,EDINBURG,3
+VA,Fairfax,296
+VA,FALLS CHURCH,164
+VA,FORT BELVOIR,1
+VA,FRANCONIA,2
+VA,Fredericksburg,39
+VA,GAINESVILLE,52
+VA,Glen Allen,12
+VA,HAMPTON,52
+VA,HARRISONBURG,6
+VA,Henrico,44
+VA,HERNDON,134
+VA,HIWASSEE,15
+VA,HOT SPRINGS,167
+VA,IRVINGTON,1
+VA,JAMESVILLE,13
+VA,LAKE RIDGE,1
+VA,LANSDOWNE,23
+VA,LEESBURG,159
+VA,Lincolnia,2
+VA,LORTON,66
+VA,LURAY,48
+VA,Manassas,176
+VA,MANASSAS PARK,11
+VA,Massanutten,144
+VA,Mc Gaheysville,27
+VA,MC LEAN,55
+VA,MCGAHEYSVILLE,46
+VA,McLean,6
+VA,MEADOWS OF DAN,8
+VA,Middleburg,2
+VA,Midlothian,22
+VA,MILLBORO,12
+VA,MONTCLAIR,1
+VA,MOUNT SOLON,6
+VA,NELLYSFORD,24
+VA,NEW CASTLE,10
+VA,NEWPORT NEWS,129
+VA,Norfolk,48
+VA,NORTH CHESTERFIELD,24
+VA,Palmyra,26
+VA,PEMBROKE,10
+VA,Petersburg,1
+VA,PORTSMOUTH,12
+VA,Potomac Falls,15
+VA,RESTON,67
+VA,RICHMOND,65
+VA,Ridge,1
+VA,RINER,9
+VA,ROCKINGHAM,1
+VA,ROSELAND,39
+VA,SALUDA,17
+VA,Sandston,14
+VA,SOUTH RIDING,13
+VA,SPOTSYLVANIA,17
+VA,SPRING GROVE,1
+VA,SPRINGFIELD,44
+VA,STAFFORD,12
+VA,STERLING,159
+VA,SUFFOLK,3
+VA,SWOOPE,8
+VA,TYSONS,7
+VA,TYSONS CORNER,1
+VA,URBANNA,23
+VA,VA BEACH,5
+VA,VIENNA,40
+VA,VIRGINIA BCH,76
+VA,VIRGINIA BEACH,1916
+VA,WARM SPRINGS,12
+VA,Warrenton,3
+VA,Washington,5
+VA,Weems,2
+VA,West Springfield,1
+VA,Williamsburg,2146
+VA,WINCHESTER,4
+VA,Wintergreen,78
+VA,WINTERGREEN RESORT,1
+VA,Woodbridge,209
+VA,YORKTOWN,10
+VT,AVERILL,1
+VT,Barre,24
+VT,BENNINGTON,14
+VT,BETHEL,1
+VT,BOLTON VALLEY,3
+VT,BRADFORD,3
+VT,BRATTLEBORO,5
+VT,Brownsville,16
+VT,BURLINGTON,71
+VT,COLCHESTER,23
+VT,CRAFTSBURY COMMON,9
+VT,DOVER,16
+VT,ESSEX,1
+VT,ESSEX JCT,3
+VT,ESSEX JUNCTION,44
+VT,FAIRLEE,77
+VT,Highgate Springs,78
+VT,HYDE PARK,1
+VT,JAY,89
+VT,JAY PEAK,23
+VT,JEFFERSONVILLE,148
+VT,JEFFERSONVLLE,6
+VT,KILLINGTON,254
+VT,LUDLOW,104
+VT,LYNDONVILLE,3
+VT,Manchester,8
+VT,MANCHESTER CENTER,128
+VT,Manchester Ctr,1
+VT,MANCHESTR CTR,8
+VT,Marlboro,3
+VT,MILTON,3
+VT,MONTPELIER,3
+VT,MORRISTOWN,10
+VT,MORRISVILLE,1
+VT,Mount Holly,7
+VT,NEWBURY,20
+VT,NEWPORT,9
+VT,NORTH HERO,10
+VT,North Troy,2
+VT,NORWICH,4
+VT,Peru,4
+VT,PLYMOUTH,4
+VT,POST MILLS,32
+VT,Proctorsville,14
+VT,Quechee,12
+VT,RANDOLPH,1
+VT,RICHMOND,17
+VT,RIPTON,3
+VT,ROXBURY,34
+VT,RUTLAND,103
+VT,S BURLINGTON,34
+VT,SALISBURY,7
+VT,SHELBURNE,1
+VT,SOUTH BURLINGTON,65
+VT,SOUTH HERO,2
+VT,SOUTH LONDONDERRY,1
+VT,SPRINGFIELD,6
+VT,STOWE,556
+VT,Stratton,19
+VT,STRATTON MNT,8
+VT,STRATTON MOUNTAIN,2
+VT,STRATTON MTN,13
+VT,Swanton,20
+VT,Thetford Center,23
+VT,THETFORD CTR,3
+VT,VERGENNES,36
+VT,WAITSFIELD,56
+VT,WARREN,84
+VT,Waterbury,7
+VT,WEST DOVER,75
+VT,West Fairlee,1
+VT,West Wardsboro,1
+VT,WHITE RIV JCT,15
+VT,WHITE RIVER JUNCTION,38
+VT,WILLISTON,1
+VT,Wilmington,138
+VT,Winhall,5
+VT,WOODSTOCK,31
+WA,ABERDEEN,2
+WA,ANACORTES,4
+WA,ARLINGTON,27
+WA,ASHFORD,159
+WA,AUBURN,8
+WA,Battle Ground,1
+WA,Bellevue,31
+WA,Black Diamond,1
+WA,BLAINE,2
+WA,Bonney Lake,1
+WA,BOTHELL,2
+WA,BREMERTON,2
+WA,CHELAN,42
+WA,Cle Elum,93
+WA,CLINTON,5
+WA,Copalis Crossing,2
+WA,COUGAR,3
+WA,DEER HARBOR,24
+WA,DES MOINES,1
+WA,EASTSOUND,71
+WA,Edgewood,1
+WA,ENUMCLAW,106
+WA,Everett,8
+WA,Federal Way,44
+WA,Fife,1
+WA,Forks,8
+WA,Friday Harbor,167
+WA,GRAHAM,2
+WA,GRANITE FALLS,1
+WA,Ilwaco,4
+WA,ISSAQUAH,2
+WA,KENMORE,2
+WA,KENNEWICK,7
+WA,Kent,5
+WA,KIRKLAND,21
+WA,LACEY,3
+WA,LEAVENWORTH,82
+WA,LILLIWAUP,1
+WA,LONG BEACH,7
+WA,Longbranch,1
+WA,LONGVIEW,2
+WA,LOON LAKE,2
+WA,MANSON,4
+WA,Marysville,1
+WA,MILTON,14
+WA,MOSES LAKE,2
+WA,MOUNT VERNON,2
+WA,NEWCASTLE,2
+WA,NORTH BEND,1
+WA,OCEAN SHORES,16
+WA,Olympia,17
+WA,PACIFIC BEACH,55
+WA,Packwood,4
+WA,PARKLAND,1
+WA,PORT ANGELES,94
+WA,PORT TOWNSEND,7
+WA,PULLMAN,2
+WA,QUINAULT,32
+WA,REDMOND,3
+WA,RENTON,12
+WA,Richland,3
+WA,ROCHE HARBOR,11
+WA,ROSLYN,9
+WA,SAMMAMISH,1
+WA,Seattle,266
+WA,SEQUIM,8
+WA,SNOHOMISH,1
+WA,Snoqualmie Pass,44
+WA,SPOKANE,45
+WA,SPOKANE VALLEY,15
+WA,SPOKANE VLY,1
+WA,Stehekin,16
+WA,STEVENSON,28
+WA,Tacoma,2
+WA,TUKWILA,2
+WA,TUMWATER,1
+WA,UNIVERSITY PLACE,1
+WA,VANCOUVER,3
+WA,Vashon,13
+WA,VAUGHN,3
+WA,Wenatchee,24
+WA,WINTHROP,35
+WI,ANTIGO,8
+WI,APPLETON,8
+WI,Arbor Vitae,23
+WI,Arena,1
+WI,ASHLAND,8
+WI,ASHWAUBENON,1
+WI,Athelstane,11
+WI,Baileys Harbor,67
+WI,Bailey's Harbor,1
+WI,BAILEYS HBR,22
+WI,BARABOO,631
+WI,BAYFIELD,48
+WI,BOSCOBEL,6
+WI,BOULDER JCT,3
+WI,BOULDER JUNCTION,80
+WI,BROOKFIELD,23
+WI,BURLINGTON,3
+WI,CABLE,31
+WI,CONOVER,46
+WI,CRIVITZ,31
+WI,Delavan,40
+WI,DODGEVILLE,4
+WI,EAGLE RIVER,223
+WI,EAST TROY,7
+WI,EAU CLAIRE,3
+WI,EGG HARBOR,214
+WI,ELKHORN,5
+WI,ELLISON BAY,30
+WI,EPHRAIM,81
+WI,Fifield,15
+WI,Fish Creek,79
+WI,FLORENCE,5
+WI,Fontana,11
+WI,FRIENDSHIP,4
+WI,GALESVILLE,4
+WI,GENOA CITY,1
+WI,Glenbeulah,6
+WI,GREEN BAY,7
+WI,GREEN LAKE,69
+WI,HANCOCK,2
+WI,HAYWARD,73
+WI,HAZEL GREEN,2
+WI,Herbster,3
+WI,Jefferson,2
+WI,KENOSHA,4
+WI,Kewaskum,17
+WI,LA CROSSE,41
+WI,La Pointe,40
+WI,Lac du Flambeau,16
+WI,LAKE DELTON,65
+WI,LAKE GENEVA,369
+WI,LAKE NEBAGAMON,19
+WI,LAND O LAKES,6
+WI,LK NEBAGAMON,3
+WI,MADISON,12
+WI,MANITOWISH WATERS,29
+WI,MARINETTE,2
+WI,MARION,5
+WI,MARSHFIELD,6
+WI,MAUSTON,9
+WI,MELLEN,1
+WI,Mercer,24
+WI,MERRIMAC,17
+WI,MILWAUKEE,14
+WI,Mindoro,2
+WI,Minocqua,193
+WI,MINONG,37
+WI,Montello,6
+WI,MOSINEE,8
+WI,MOUNT HOREB,14
+WI,Mukwonago,75
+WI,NEENAH,3
+WI,NEKOOSA,83
+WI,NEW BERLIN,6
+WI,OAK CREEK,3
+WI,OCONOMOWOC,61
+WI,ONALASKA,5
+WI,OSHKOSH,7
+WI,PEARSON,6
+WI,PEWAUKEE,2
+WI,PLEASANT PRAIRIE,1
+WI,PLYMOUTH,18
+WI,Portage,57
+WI,PRAIRIE DU CHIEN,24
+WI,REEDSBURG,2
+WI,RHINELANDER,62
+WI,RIPON,6
+WI,Saint Germain,42
+WI,SAYNER,6
+WI,SHEBOYGAN,22
+WI,siren,1
+WI,SISTER BAY,306
+WI,SLINGER,17
+WI,SPOONER,8
+WI,SPRING GREEN,3
+WI,St. Germain,1
+WI,Star Lake,5
+WI,Stevens Point,1
+WI,STOCKHOLM,6
+WI,STOUGHTON,4
+WI,STURGEON BAY,181
+WI,Sun Prairie,2
+WI,SUPERIOR,35
+WI,TOMAHAWK,22
+WI,Walworth,125
+WI,Warrens,131
+WI,WASHINGTON IS,13
+WI,Washington Island,8
+WI,WAUKESHA,11
+WI,Waupaca,15
+WI,WAUSAU,1
+WI,Wautoma,27
+WI,WEBSTER,58
+WI,WEST ALLIS,1
+WI,WEST MILWAUKEE,1
+WI,WILD ROSE,17
+WI,WILLIAMS BAY,7
+WI,Winter,10
+WI,WISC DELLS,143
+WI,WISCONSIN DELLS,6390
+WI,WOODRUFF,94
+WV,ALDERSON,7
+WV,BARTOW,19
+WV,BELINGTON,1
+WV,BERKELEY SPRINGS,4
+WV,Cabins,14
+WV,CALDWELL,36
+WV,CHARLESTON,6
+WV,DAVIS,20
+WV,Flat Top,27
+WV,HIGH VIEW,23
+WV,Lansing,64
+WV,MARLINTON,23
+WV,NEW CUMBERLAND,94
+WV,Oak Hill,32
+WV,PIPESTEM,6
+WV,ROMNEY,2
+WV,S CHARLESTON,4
+WV,SLATYFORK,19
+WV,SNOWSHOE,355
+WV,White Sulphur Springs,42
+WV,YELLOW SPRING,5
+WY,AFTON,1
+WY,ALPINE,25
+WY,Buffalo,51
+WY,CASPER,27
+WY,CHEYENNE,7
+WY,CODY,212
+WY,Cora,1
+WY,DUBOIS,33
+WY,EVANSTON,8
+WY,GILLETTE,27
+WY,Glendo,3
+WY,GLENROCK,4
+WY,Green River,5
+WY,JACKSON,514
+WY,JACKSON HOLE,26
+WY,LANDER,7
+WY,LARAMIE,3
+WY,MAMMOTH,12
+WY,MAMMOTH HOT SPRINGS,1
+WY,Moose,22
+WY,MORAN,588
+WY,NEWCASTLE,4
+WY,PINEDALE,19
+WY,POWELL,1
+WY,Rawlins,14
+WY,Riverton,17
+WY,Rock Springs,31
+WY,SADDLESTRING,1
+WY,SARATOGA,1
+WY,SHERIDAN,94
+WY,Teton Village,63
+WY,THERMOPOLIS,3
+WY,Walworth,1
+WY,Yellowstone National Park,950
+WY,YELWSTN NL PK,3`;
+
+        // 50 State Reference for Checklist and Fallback Coordinates
+        const statesData = [
+            { abbr: 'AL', name: 'Alabama', lat: 32.8, lng: -86.8 }, { abbr: 'AK', name: 'Alaska', lat: 61.3, lng: -152.4 },
+            { abbr: 'AZ', name: 'Arizona', lat: 33.7, lng: -111.4 }, { abbr: 'AR', name: 'Arkansas', lat: 34.9, lng: -92.3 },
+            { abbr: 'CA', name: 'California', lat: 36.1, lng: -119.6 }, { abbr: 'CO', name: 'Colorado', lat: 39.0, lng: -105.3 },
+            { abbr: 'CT', name: 'Connecticut', lat: 41.5, lng: -72.7 }, { abbr: 'DE', name: 'Delaware', lat: 39.3, lng: -75.5 },
+            { abbr: 'FL', name: 'Florida', lat: 27.7, lng: -81.6 }, { abbr: 'GA', name: 'Georgia', lat: 33.0, lng: -83.6 },
+            { abbr: 'HI', name: 'Hawaii', lat: 21.0, lng: -157.4 }, { abbr: 'ID', name: 'Idaho', lat: 44.2, lng: -114.4 },
+            { abbr: 'IL', name: 'Illinois', lat: 40.3, lng: -88.9 }, { abbr: 'IN', name: 'Indiana', lat: 39.8, lng: -86.2 },
+            { abbr: 'IA', name: 'Iowa', lat: 42.0, lng: -93.2 }, { abbr: 'KS', name: 'Kansas', lat: 38.5, lng: -96.7 },
+            { abbr: 'KY', name: 'Kentucky', lat: 37.6, lng: -84.6 }, { abbr: 'LA', name: 'Louisiana', lat: 31.1, lng: -91.8 },
+            { abbr: 'ME', name: 'Maine', lat: 44.6, lng: -69.3 }, { abbr: 'MD', name: 'Maryland', lat: 39.0, lng: -76.8 },
+            { abbr: 'MA', name: 'Massachusetts', lat: 42.2, lng: -71.5 }, { abbr: 'MI', name: 'Michigan', lat: 43.3, lng: -84.5 },
+            { abbr: 'MN', name: 'Minnesota', lat: 45.6, lng: -93.9 }, { abbr: 'MS', name: 'Mississippi', lat: 32.7, lng: -89.6 },
+            { abbr: 'MO', name: 'Missouri', lat: 38.4, lng: -92.2 }, { abbr: 'MT', name: 'Montana', lat: 46.9, lng: -110.4 },
+            { abbr: 'NE', name: 'Nebraska', lat: 41.1, lng: -98.2 }, { abbr: 'NV', name: 'Nevada', lat: 38.3, lng: -117.0 },
+            { abbr: 'NH', name: 'New Hampshire', lat: 43.7, lng: -71.5 }, { abbr: 'NJ', name: 'New Jersey', lat: 40.2, lng: -74.5 },
+            { abbr: 'NM', name: 'New Mexico', lat: 34.8, lng: -106.2 }, { abbr: 'NY', name: 'New York', lat: 42.1, lng: -74.9 },
+            { abbr: 'NC', name: 'North Carolina', lat: 35.6, lng: -79.8 }, { abbr: 'ND', name: 'North Dakota', lat: 47.5, lng: -99.7 },
+            { abbr: 'OH', name: 'Ohio', lat: 40.3, lng: -82.7 }, { abbr: 'OK', name: 'Oklahoma', lat: 35.5, lng: -96.9 },
+            { abbr: 'OR', name: 'Oregon', lat: 44.5, lng: -122.0 }, { abbr: 'PA', name: 'Pennsylvania', lat: 40.5, lng: -77.2 },
+            { abbr: 'RI', name: 'Rhode Island', lat: 41.6, lng: -71.5 }, { abbr: 'SC', name: 'South Carolina', lat: 33.8, lng: -80.9 },
+            { abbr: 'SD', name: 'South Dakota', lat: 44.2, lng: -99.4 }, { abbr: 'TN', name: 'Tennessee', lat: 35.7, lng: -86.6 },
+            { abbr: 'TX', name: 'Texas', lat: 31.0, lng: -97.5 }, { abbr: 'UT', name: 'Utah', lat: 40.1, lng: -111.8 },
+            { abbr: 'VT', name: 'Vermont', lat: 44.0, lng: -72.7 }, { abbr: 'VA', name: 'Virginia', lat: 37.7, lng: -78.1 },
+            { abbr: 'WA', name: 'Washington', lat: 47.4, lng: -121.4 }, { abbr: 'WV', name: 'West Virginia', lat: 38.4, lng: -80.9 },
+            { abbr: 'WI', name: 'Wisconsin', lat: 44.2, lng: -89.6 }, { abbr: 'WY', name: 'Wyoming', lat: 42.7, lng: -107.3 },
+            { abbr: 'DC', name: 'District of Columbia', lat: 38.9, lng: -77.0 }
+        ];
+
+        const stateDict = Object.fromEntries(statesData.map(s => [s.abbr, s]));
+
+        // Hashing for deterministic coordinate spread
+        function hashStr(str) { let h = 0; for(let i=0;i<str.length;i++) h = Math.imul(31, h) + str.charCodeAt(i) | 0; return Math.abs(h); }
+
+        // Globals
+        let parsedData = [];
+        let map;
+        let baseTiles;
+        let heatLayer;
+        let markerCluster;
+        let selectedStates = new Set(); 
+        
+        // Theme: Default to Light mode on fresh load
+        let isDarkMode = localStorage.getItem('theme') === 'dark';
+
+        // 2. INITIALIZATION
+        function initApp() {
+            applyTheme();
+            setupLogo();
+            processCSV();
+            buildSidebar();
+            initMap();
+            updateDashboard();
+            
+            // Remove Loading Screen smoothly
+            setTimeout(() => {
+                const ls = document.getElementById('loading-screen');
+                ls.style.opacity = '0';
+                setTimeout(() => ls.style.display = 'none', 500);
+            }, 600); 
+        }
+
+        function setupLogo() {
+            const logoDiv = document.getElementById('dashboard-logo');
+            if (LOGO_IMAGE_URL && LOGO_IMAGE_URL.trim() !== "" && LOGO_IMAGE_URL !== "INSERT_IMAGE_LINK_HERE") {
+                logoDiv.innerHTML = "";
+                logoDiv.style.backgroundImage = `url('${LOGO_IMAGE_URL}')`;
+                logoDiv.style.border = "2px solid var(--accent-primary)";
+            }
+        }
+
+        function processCSV() {
+            // Clean parsing
+            const rows = rawCSV.trim().split('\n').slice(1);
+            rows.forEach(row => {
+                if (!row.trim()) return;
+                
+                // Simple CSV parser for quoted fields
+                let parts = [];
+                let inQuotes = false;
+                let current = "";
+                for (let i = 0; i < row.length; i++) {
+                    if (row[i] === '"') {
+                        inQuotes = !inQuotes;
+                    } else if (row[i] === ',' && !inQuotes) {
+                        parts.push(current);
+                        current = "";
+                    } else {
+                        current += row[i];
+                    }
+                }
+                parts.push(current);
+
+                if(parts.length < 3) return;
+                
+                const abbr = parts[0].replace(/[^A-Za-z]/g, '').toUpperCase();
+                const city = parts[1].replace(/['"]/g, '').trim();
+                const count = parseInt(parts[2].replace(/[^0-9]/g, ''), 10);
+                
+                if(stateDict[abbr] && !isNaN(count) && count > 0) {
+                    // Spread coords to prevent perfect overlap
+                    const spread = ['AK','TX','CA','MT'].includes(abbr) ? 3.5 : 1.2;
+                    const h = hashStr(city);
+                    const lat = stateDict[abbr].lat + (((h % 100)/100) - 0.5) * spread;
+                    const lng = stateDict[abbr].lng + ((((h/100) % 100)/100) - 0.5) * spread;
+                    
+                    parsedData.push({ 
+                        state: abbr, 
+                        stateName: stateDict[abbr].name, 
+                        city: city, 
+                        count: count, 
+                        lat: lat, 
+                        lng: lng, 
+                        searchStr: `${city.toLowerCase()} ${stateDict[abbr].name.toLowerCase()} ${abbr.toLowerCase()}` 
+                    });
+                }
+            });
+
+            // Initialize all states as selected
+            statesData.forEach(s => selectedStates.add(s.abbr));
+        }
+
+        // 3. MAP ENGINE (Leaflet)
+        function initMap() {
+            map = L.map('map', {
+                center: [39.8, -98.5], 
+                zoom: 4, 
+                minZoom: 3, 
+                maxZoom: 18,
+                zoomControl: false, 
+                preferCanvas: true,
+                zoomAnimation: true,
+                markerZoomAnimation: true,
+                fadeAnimation: true,
+                zoomSnap: 0.5,
+                zoomDelta: 0.5,
+                wheelScrollBounces: false
+            });
+            L.control.zoom({ position: 'topright' }).addTo(map);
+
+            // Base Maps (Light & Dark from CartoDB)
+            const lightUrl = 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+            const darkUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+            
+            baseTiles = L.tileLayer(isDarkMode ? darkUrl : lightUrl, { attribution: '&copy; OpenStreetMap contributors & CARTO' }).addTo(map);
+
+            // Heatmap Layer
+            heatLayer = L.heatLayer([], {
+                radius: 35, blur: 25, maxZoom: 10, max: 2000,
+                gradient: { 0.2: '#38bdf8', 0.5: '#f59e0b', 1.0: '#ef4444' }
+            });
+
+            // Smart Clustering
+            markerCluster = L.markerClusterGroup({
+                chunkedLoading: true, showCoverageOnHover: false, maxClusterRadius: 50,
+                iconCreateFunction: function(cluster) {
+                    const count = cluster.getChildCount();
+                    let cat = count > 20 ? 'high' : count > 5 ? 'med' : 'low';
+                    return L.divIcon({ html: `<div>${count}</div>`, className: `marker-cluster cluster-${cat}`, iconSize: [38,38] });
+                }
+            });
+
+            map.addLayer(heatLayer);
+            map.addLayer(markerCluster);
+
+            // Theme Toggle
+            document.getElementById('btn-theme').addEventListener('click', () => {
+                isDarkMode = !isDarkMode;
+                localStorage.setItem('theme', isDarkMode ? 'dark' : 'light');
+                applyTheme();
+                baseTiles.setUrl(isDarkMode ? darkUrl : lightUrl);
+            });
+
+            // Fullscreen
+            document.getElementById('btn-fullscreen').addEventListener('click', () => {
+                if(!document.fullscreenElement) document.documentElement.requestFullscreen();
+                else if(document.exitFullscreen) document.exitFullscreen();
+            });
+
+            // Reset Map
+            document.getElementById('btn-reset-map').addEventListener('click', () => {
+                map.flyTo([39.8, -98.5], 4, {duration: 1.5});
+                closeInfoPanel();
+            });
+            
+            // Close Info Panel Button
+            document.getElementById('btn-close-info').addEventListener('click', closeInfoPanel);
+            
+            // Click map to close panel
+            map.on('click', closeInfoPanel);
+        }
+
+        function applyTheme() {
+            const btn = document.getElementById('btn-theme');
+            if (isDarkMode) {
+                document.body.classList.add('dark-mode');
+                btn.innerHTML = '<i class="fa-solid fa-sun"></i>';
+            } else {
+                document.body.classList.remove('dark-mode');
+                btn.innerHTML = '<i class="fa-solid fa-moon"></i>';
+            }
+        }
+
+        // 4. RENDERING & DATA FILTERING
+        function updateDashboard() {
+            markerCluster.clearLayers();
+
+            const heatPoints = [];
+            let totalVis = 0;
+            const activeCities = new Set();
+            const activeStateSet = new Set();
+            const markersToAdd = [];
+
+            parsedData.forEach(d => {
+                if(selectedStates.has(d.state)) {
+                    
+                    heatPoints.push([d.lat, d.lng, d.count]);
+                    totalVis += d.count;
+                    activeCities.add(d.city + d.state);
+                    activeStateSet.add(d.state);
+
+                    // Marker Styling
+                    let isHigh = d.count >= 1000;
+                    let isMed = d.count >= 100 && d.count < 1000;
+                    
+                    let iconCls = isHigh ? 'fa-star' : isMed ? 'fa-city' : 'fa-building';
+                    let bg = isHigh ? 'linear-gradient(135deg, #ef4444, #9333ea)' : 
+                             isMed ? '#f59e0b' : 
+                                     '#38bdf8';
+                    let size = isHigh ? 28 : isMed ? 20 : 14;
+
+                    const icon = L.divIcon({
+                        className: 'custom-icon',
+                        html: `<div class="city-dot" style="background:${bg}; width:${size}px; height:${size}px; display:flex; align-items:center; justify-content:center; color:white; font-size:${Math.max(7, size/2 - 2)}px;"><i class="fa-solid ${iconCls}"></i></div>`,
+                        iconSize: [size, size], iconAnchor: [size/2, size/2]
+                    });
+
+                    const marker = L.marker([d.lat, d.lng], {icon});
+                    
+                    marker.bindTooltip(`
+                        <div class="tech-tooltip">
+                            <h3>${d.city}, ${d.state}</h3>
+                            <p>Participants</p>
+                            <span class="val">${d.count.toLocaleString()}</span>
+                        </div>
+                    `, {direction: 'top', offset: [0, -size/2], opacity: 1});
+
+                    marker.on('click', (e) => {
+                        L.DomEvent.stopPropagation(e);
+                        map.flyTo([d.lat, d.lng], 10, {duration: 1.0});
+                        openInfoPanel(d.city, d.stateName, d.count);
+                    });
+
+                    markersToAdd.push(marker);
+                }
+            });
+
+            heatLayer.setLatLngs(heatPoints);
+            markerCluster.addLayers(markersToAdd);
+
+            // Update DOM Statistics smoothly
+            animateValue('val-total', totalVis);
+            animateValue('val-states', activeStateSet.size);
+            animateValue('val-cities', activeCities.size);
+        }
+
+        // 5. SIDEBAR & SEARCH UI
+        function buildSidebar() {
+            const clContainer = document.getElementById('state-checklist');
+            
+            statesData.forEach(s => {
+                const div = document.createElement('div');
+                div.className = 'chk-row';
+                div.innerHTML = `
+                    <input type="checkbox" id="chk-${s.abbr}" value="${s.abbr}" checked>
+                    <label for="chk-${s.abbr}">${s.name}</label>
+                `;
+                clContainer.appendChild(div);
+                
+                div.querySelector('input').addEventListener('change', (e) => {
+                    if(e.target.checked) {
+                        selectedStates.add(s.abbr);
+                    } else {
+                        selectedStates.delete(s.abbr);
+                    }
+                    updateDashboard();
+                });
+            });
+
+            // Select/Clear All
+            document.getElementById('btn-select-all').addEventListener('click', () => {
+                statesData.forEach(s => selectedStates.add(s.abbr));
+                syncCheckboxes(); 
+                updateDashboard();
+            });
+            document.getElementById('btn-clear-all').addEventListener('click', () => {
+                selectedStates.clear();
+                syncCheckboxes(); 
+                updateDashboard();
+                closeInfoPanel();
+            });
+
+            // Smart Search / Autocomplete
+            const searchInput = document.getElementById('global-search');
+            const suggBox = document.getElementById('search-suggestions');
+
+            searchInput.addEventListener('input', (e) => {
+                const val = e.target.value.toLowerCase().trim();
+                suggBox.innerHTML = '';
+                if(!val) { suggBox.style.display = 'none'; return; }
+
+                let matches = statesData.filter(s => s.name.toLowerCase().includes(val) || s.abbr.toLowerCase() === val).slice(0,4);
+                let cityMatches = parsedData.filter(d => d.searchStr.includes(val)).slice(0, 6);
+
+                if(matches.length === 0 && cityMatches.length === 0) { suggBox.style.display = 'none'; return; }
+                suggBox.style.display = 'block';
+
+                // Render State Suggestions
+                matches.forEach(m => {
+                    const div = document.createElement('div');
+                    div.className = 'sugg-item';
+                    div.innerHTML = `<i class="fa-solid fa-map" style="color:var(--text-muted); width:20px;"></i> <strong>${m.name}</strong> <span style="font-size:0.75rem; color:var(--text-muted); margin-left:auto;">State</span>`;
+                    div.onclick = () => {
+                        selectedStates.add(m.abbr); 
+                        syncCheckboxes(); 
+                        updateDashboard();
+                        searchInput.value = ''; suggBox.style.display = 'none';
+                        map.flyTo([m.lat, m.lng], 6, {duration: 1.5}); 
+                        closeInfoPanel();
+                    };
+                    suggBox.appendChild(div);
+                });
+
+                // Render City Suggestions
+                cityMatches.forEach(c => {
+                    const div = document.createElement('div');
+                    div.className = 'sugg-item';
+                    div.innerHTML = `<i class="fa-solid fa-location-dot" style="color:var(--accent-primary); width:20px;"></i> <strong>${c.city}</strong>, ${c.state}`;
+                    div.onclick = () => {
+                        selectedStates.add(c.state); 
+                        syncCheckboxes(); 
+                        updateDashboard();
+                        searchInput.value = ''; suggBox.style.display = 'none';
+                        map.flyTo([c.lat, c.lng], 13, {duration: 1.5});
+                        openInfoPanel(c.city, c.stateName, c.count);
+                    };
+                    suggBox.appendChild(div);
+                });
+            });
+
+            // Close suggestions when clicking outside
+            document.addEventListener('click', (e) => {
+                if(!e.target.closest('.search-box')) suggBox.style.display = 'none';
+            });
+            
+            // Prevent clicks inside the info panel from bubbling up
+            document.getElementById('info-panel').addEventListener('click', (e) => L.DomEvent.stopPropagation(e));
+        }
+
+        function syncCheckboxes() {
+            statesData.forEach(s => { 
+                const checkbox = document.getElementById(`chk-${s.abbr}`);
+                if (checkbox) checkbox.checked = selectedStates.has(s.abbr); 
+            });
+        }
+
+        // Info Panel Control
+        function openInfoPanel(city, state, count) {
+            document.getElementById('ip-title').innerHTML = `${city}<span id="ip-state">${state}</span>`;
+            document.getElementById('ip-val').innerText = count.toLocaleString();
+            document.getElementById('info-panel').classList.add('active');
+        }
+
+        function closeInfoPanel() {
+            document.getElementById('info-panel').classList.remove('active');
+        }
+
+        // Number Counter Animation
+        function animateValue(id, end) {
+            const el = document.getElementById(id);
+            if(!el) return;
+            const start = parseInt(el.innerText.replace(/,/g, '')) || 0;
+            if(start === end) return;
+            
+            const duration = 500;
+            let startTimestamp = null;
+            const step = (timestamp) => {
+                if (!startTimestamp) startTimestamp = timestamp;
+                const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+                el.innerText = Math.floor(progress * (end - start) + start).toLocaleString();
+                if (progress < 1) window.requestAnimationFrame(step);
+            };
+            window.requestAnimationFrame(step);
+        }
+
+        // Boot Application
+        window.onload = initApp;
+
+    </script>
+</body>
+</html>
